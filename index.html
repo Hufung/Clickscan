@@ -273,9 +273,9 @@
       }
       .preview-box img {
         max-height: 54dvh; max-width: 100%; width: auto; display: block;
-        border-radius: 0.375rem; background: var(--paper);
+        border-radius: 0.25rem;
         box-shadow: 0 18px 44px rgba(0,0,0,0.5);
-        border: 1px solid rgba(0,0,0,0.3);
+        outline: 1px solid rgba(0,0,0,0.3);
       }
       .preview-box .processing { color: var(--dim); font-size: 0.875rem; }
       .filter-row {
@@ -342,6 +342,90 @@
         width: 4rem; height: 2.375rem; border-radius: 0.5rem;
         background: var(--surface-2); color: var(--accent);
         display: flex; align-items: center; justify-content: center;
+      }
+
+      /* ------------------------------------------- batch scan tray */
+      .batch-tray {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 35;
+        background: var(--surface); border-top: 1px solid var(--border);
+        box-shadow: 0 -12px 36px rgba(0,0,0,0.4);
+        padding: 0.875rem max(1rem, var(--safe-right, 0px))
+          calc(0.875rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)))
+          max(1rem, var(--safe-left, 0px));
+      }
+      .batch-tray > * { max-width: 48rem; margin-left: auto; margin-right: auto; }
+      body.batch-open { padding-bottom: 17rem; }
+      body.batch-open .toast {
+        bottom: calc(16.5rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      .batch-title { margin: 0; font-size: 1rem; font-weight: 700; }
+      .batch-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--dim); }
+      .batch-thumbs {
+        display: flex; flex-wrap: wrap; gap: 0.5rem;
+        margin-top: 0.625rem; max-height: 6.5rem; overflow-y: auto;
+      }
+      .batch-thumbs:empty { display: none; }
+      .batch-thumb { position: relative; flex-shrink: 0; line-height: 0; }
+      .batch-thumb img {
+        width: 3rem; height: 3.75rem; object-fit: cover; object-position: top;
+        border-radius: 0.375rem; background: var(--paper); display: block;
+      }
+      .batch-thumb .thumb-num {
+        position: absolute; left: 0.1875rem; bottom: 0.1875rem;
+        background: rgba(0,0,0,0.65); color: #fff;
+        font-size: 0.625rem; font-weight: 600; line-height: 1.4;
+        padding: 0 0.3125rem; border-radius: 0.25rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .batch-thumb .thumb-warn {
+        position: absolute; left: 0.1875rem; top: 0.1875rem;
+        width: 0.5625rem; height: 0.5625rem; border-radius: 999px;
+        background: var(--amber);
+      }
+      .batch-remove {
+        position: absolute; right: -0.375rem; top: -0.375rem;
+        width: 1.375rem; height: 1.375rem; border-radius: 999px;
+        background: var(--surface-2); color: var(--text);
+        border: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.8125rem; line-height: 1;
+      }
+      .batch-actions {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;
+        margin-top: 0.75rem;
+      }
+      .batch-actions .btn { min-width: 0; }
+      .batch-actions .btn:disabled { opacity: 0.45; }
+      .btn-done { border: 1px solid var(--accent); color: var(--accent); font-weight: 700; }
+      .batch-cancel {
+        grid-column: 1 / -1; justify-self: center;
+        color: var(--dim); font-size: 0.875rem; font-weight: 500;
+        padding: 0.375rem 1rem; min-height: 2.25rem;
+      }
+      .page-nav { display: flex; align-items: center; gap: 0.375rem; }
+      .page-nav .small-btn { padding-left: 0.625rem; padding-right: 0.625rem; }
+      .small-btn:disabled { opacity: 0.4; }
+
+      /* --------------------------------- export size / page preview */
+      .size-row button {
+        display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 0.125rem;
+      }
+      .size-row button span { font-size: 0.6875rem; font-weight: 500; color: var(--dim); }
+      .size-row button[aria-pressed="true"] span { color: inherit; opacity: 0.75; }
+      .size-help {
+        margin: -0.5rem 0 0.75rem;
+        font-size: 0.8125rem; line-height: 1.5; color: var(--dim);
+      }
+      .export-preview { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+      .export-page {
+        flex-shrink: 0; overflow: hidden; border-radius: 0.25rem;
+        background: #fff; outline: 1px solid rgba(0,0,0,0.25);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.35); line-height: 0;
+      }
+      .export-page img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .export-preview-cap {
+        margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--dim);
       }
 
       /* --------------------------------------------------------- modal */
@@ -1025,12 +1109,16 @@
           <p class="lede">
             Photograph a page and the edges are found, straightened and cleaned
             up automatically — or upload a PDF you already have and edit it with
-            the same tools. Then export a tidy PDF.
+            the same tools. Then export a PDF with no white border — the scan fills the whole page.
           </p>
           <div class="hero-actions">
             <button type="button" id="take-photo-btn" class="btn btn-accent">
               <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               Take a photo
+            </button>
+            <button type="button" id="batch-photo-btn" class="btn btn-surface">
+              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4.9-9 4.9-9-4.9L12 2Z"/><path d="m3 11.9 9 4.9 9-4.9"/><path d="m3 16.9 9 4.9 9-4.9"/></svg>
+              Scan all pages first
             </button>
             <button type="button" id="choose-photos-btn" class="btn btn-surface">
               <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -1042,6 +1130,8 @@
             </button>
           </div>
           <p class="hint">
+            Scanning many pages? “Scan all pages first” lets you photograph
+            every page in a row, then crop and edit them all afterwards.
             Multiple photos become one multi-page PDF. An uploaded PDF opens
             straight in Edit — mark up, sign, hide, compress, PIN-protect and more.
             <span class="fine-only">You can also drop photos or a PDF here, or paste an image or PDF.</span>
@@ -1071,7 +1161,7 @@
           <li>
             <span class="num" aria-hidden="true">1</span>
             <h3>Photograph or upload</h3>
-            <p>Take a photo, pick existing ones, or upload a PDF you already have. Add as many pages as you need — they become one document.</p>
+            <p>Take a photo, pick existing ones, or upload a PDF you already have. With “Scan all pages first” you photograph every page in a row and do all the editing afterwards.</p>
           </li>
           <li>
             <span class="num" aria-hidden="true">2</span>
@@ -1081,7 +1171,7 @@
           <li>
             <span class="num" aria-hidden="true">3</span>
             <h3>Clean up &amp; export</h3>
-            <p>Pick a filter — Auto, Colour, Grey or B&amp;W — then open Edit to mark up, sign, hide, watermark, number or PIN-protect it, and set the image quality and PDF compression before downloading or sharing.</p>
+            <p>Pick a filter — Auto, Colour, Grey or B&amp;W — then open Edit to mark up, sign, hide, watermark, number or PIN-protect it, and set the image quality and PDF compression before downloading or sharing. Every page exports edge to edge, with no white border.</p>
           </li>
         </ol>
         <div class="tips">
@@ -1168,6 +1258,7 @@
               Rotate
             </button>
             <button type="button" id="apply-all-btn" class="tool-btn hidden">Apply to all pages</button>
+            <button type="button" id="enhance-next-btn" class="tool-btn tool-btn-accent hidden">Next page →</button>
           </div>
         </div>
         <div id="edit-pane" class="hidden">
@@ -1190,8 +1281,13 @@
 
       <footer class="editor-foot">
         <div class="page-bar">
-          <p class="page-count" id="page-count">Page 1 of 1</p>
+          <div class="page-nav">
+            <button type="button" id="prev-page-btn" class="small-btn" aria-label="Previous page">‹</button>
+            <p class="page-count" id="page-count">Page 1 of 1</p>
+            <button type="button" id="next-page-btn" class="small-btn" aria-label="Next page">›</button>
+          </div>
           <div class="page-ops">
+            <button type="button" id="batch-add-btn" class="small-btn">Scan all pages</button>
             <button type="button" id="move-earlier" class="small-btn" aria-label="Move page earlier">← Move</button>
             <button type="button" id="move-later" class="small-btn" aria-label="Move page later">Move →</button>
             <span id="remove-ops" style="display:contents">
@@ -1227,9 +1323,14 @@
         <p id="export-pin-note" class="pin-note hidden">PIN protected — this PDF will ask for your PIN before opening.</p>
         <p class="field-label" id="page-size-label">PDF page size</p>
         <div class="size-row" role="group" aria-labelledby="page-size-label" id="size-row">
-          <button type="button" data-size="a4" aria-pressed="true">A4</button>
-          <button type="button" data-size="letter" aria-pressed="false">Letter</button>
-          <button type="button" data-size="fit" aria-pressed="false">Fit image</button>
+          <button type="button" data-size="fit" aria-pressed="true">No border<span>Fills page</span></button>
+          <button type="button" data-size="a4" aria-pressed="false">A4<span>Full sheet</span></button>
+          <button type="button" data-size="letter" aria-pressed="false">Letter<span>Full sheet</span></button>
+        </div>
+        <p class="size-help" id="size-help"></p>
+        <div class="export-preview">
+          <div class="export-page" id="export-page"><img id="export-preview-img" alt="" /></div>
+          <p class="export-preview-cap" id="export-preview-cap"></p>
         </div>
         <div class="quality-head">
           <label class="field-label" for="image-quality">Image quality</label>
@@ -1287,6 +1388,20 @@
           <button type="button" id="pdf-pass-submit" class="btn btn-accent">Open PDF</button>
           <button type="button" id="pdf-pass-cancel" class="btn btn-surface">Cancel</button>
         </div>
+      </div>
+    </div>
+
+    <div id="batch-tray" class="batch-tray hidden" role="region" aria-label="Batch scanning">
+      <div>
+        <p class="batch-title" id="batch-title">Batch scan</p>
+        <p class="batch-sub">Photograph every page now — edges are found as you go, and you crop &amp; edit them all after.</p>
+      </div>
+      <div class="batch-thumbs" id="batch-thumbs" aria-label="Pages captured so far"></div>
+      <div class="batch-actions">
+        <button type="button" id="batch-next-btn" class="btn btn-accent">Take next photo</button>
+        <button type="button" id="batch-choose-btn" class="btn btn-surface">Choose photos</button>
+        <button type="button" id="batch-done-btn" class="btn btn-surface btn-done" disabled>Done — edit pages</button>
+        <button type="button" id="batch-cancel-btn" class="batch-cancel">Cancel batch</button>
       </div>
     </div>
 
@@ -2483,7 +2598,7 @@ const PAGE_SIZES = {
   a4: { w: 595.28, h: 841.89 },
   letter: { w: 612, h: 792 }
 };
-function makePdf(pages, pageSize, marginPt = 28) {
+function makePdf(pages, pageSize, marginPt = 0) {
   const encoder = new TextEncoder;
   const chunks = [];
   const offsets = [];
@@ -2530,9 +2645,11 @@ endobj
       const landscape = page.width > page.height;
       pw = landscape ? size.h : size.w;
       ph = landscape ? size.w : size.h;
-      const availW = pw - marginPt * 2;
-      const availH = ph - marginPt * 2;
-      const scale = Math.min(availW / page.width, availH / page.height);
+      /* Fill the sheet edge to edge — no white border. The scan is
+         scaled to cover the page and centred; any overflow past the
+         MediaBox is clipped by the reader. (marginPt kept for API
+         compatibility; it is no longer applied.) */
+      const scale = Math.max(pw / page.width, ph / page.height);
       drawW = page.width * scale;
       drawH = page.height * scale;
       drawX = (pw - drawW) / 2;
@@ -2701,7 +2818,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         var selectedId = null;
         var mode = "crop";
         var title = "";
-        var pageSize = "a4";
+        var pageSize = "fit"; /* default: no border — the PDF page matches the scan exactly */
         var imageQuality = 87; /* percent, as shown on the slider */
         var compression = "none";
         var COMPRESSIONS = {
@@ -2732,6 +2849,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         var noticeTimer = null;
         var processTimers = {};
         var lastFocus = null;
+        var batchMode = false;   /* scan-all-first: captures collect in the tray */
+        var pendingBatch = [];
 
         function selected() {
           for (var i = 0; i < pages.length; i++) {
@@ -2917,6 +3036,88 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           }
         }
 
+        /* ------------------------------------------------ batch scan
+           Scan-all-then-edit: every photo lands in the tray with its
+           edges already detected and its straightened preview
+           processing in the background. Done merges the tray into the
+           document and opens Crop on the first new page; from there
+           Next page walks through every crop, then Enhance, then
+           Edit — or tap any thumbnail to jump straight to a page. */
+        function startBatch() {
+          batchMode = true;
+          pendingBatch = [];
+          renderBatchTray();
+          $("camera-input").click();
+        }
+        function renderBatchTray() {
+          var tray = $("batch-tray");
+          tray.classList.toggle("hidden", !batchMode);
+          document.body.classList.toggle("batch-open", batchMode);
+          if (!batchMode) return;
+          var n = pendingBatch.length;
+          $("batch-title").textContent = n
+            ? "Batch scan — " + n + " page" + (n === 1 ? "" : "s") + " captured"
+            : "Batch scan — no pages yet";
+          $("batch-next-btn").textContent = n ? "Take next photo" : "Take first photo";
+          var done = $("batch-done-btn");
+          done.disabled = !n;
+          done.textContent = n
+            ? "Done — edit " + n + " page" + (n === 1 ? "" : "s")
+            : "Done — edit pages";
+          var box = $("batch-thumbs");
+          box.innerHTML = "";
+          pendingBatch.forEach(function (page, i) {
+            var cell = document.createElement("div");
+            cell.className = "batch-thumb";
+            var img = document.createElement("img");
+            img.alt = "";
+            img.src = page.processedUrl || page.srcUrl;
+            img.dataset.thumbImg = page.id;
+            cell.appendChild(img);
+            var num = document.createElement("span");
+            num.className = "thumb-num";
+            num.textContent = String(i + 1);
+            cell.appendChild(num);
+            if (!page.found) {
+              var warn = document.createElement("span");
+              warn.className = "thumb-warn";
+              warn.title = "Edges not auto-detected — check this crop after";
+              cell.appendChild(warn);
+            }
+            var rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "batch-remove";
+            rm.textContent = "×";
+            rm.dataset.batchRemove = page.id;
+            rm.setAttribute("aria-label", "Remove captured page " + (i + 1));
+            cell.appendChild(rm);
+            box.appendChild(cell);
+          });
+        }
+        function finishBatch() {
+          if (!pendingBatch.length) return;
+          var batch = pendingBatch;
+          pendingBatch = [];
+          batchMode = false;
+          renderBatchTray();
+          returnToEdit = false;
+          finishAdd(batch, null);
+          var missed = batch.filter(function (pg) { return !pg.found; }).length;
+          if (!missed) {
+            showNotice(batch.length + " page" + (batch.length === 1 ? "" : "s") +
+              " scanned — check each crop with Next page, then Enhance and Edit. " +
+              "Tap a thumbnail below to jump to any page.");
+          }
+        }
+        function cancelBatch() {
+          var n = pendingBatch.length;
+          pendingBatch = [];
+          batchMode = false;
+          renderBatchTray();
+          if (n) showNotice("Batch cancelled — " + n + " captured photo" +
+            (n === 1 ? "" : "s") + " discarded.");
+        }
+
         function isPdfFile(f) {
           return !!f && ((f.type && f.type.indexOf("application/pdf") === 0) ||
             /\.pdf$/i.test(f.name || ""));
@@ -2932,7 +3133,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
            (first 100) as an imported page, so Crop, Enhance, all Edit
            tools, quality/compression and export work on it exactly as
            on a scan. A PDF-only intake opens straight in Edit. */
-        function addFiles(fileList) {
+        function addFiles(fileList, opts) {
+          var toBatch = !!(opts && opts.batch);
           var files = Array.prototype.filter.call(fileList, function (f) {
             return isImageFile(f) || isPdfFile(f);
           });
@@ -2990,6 +3192,15 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           return chain.then(function () {
             setBusy(null);
             if (!newPages.length) return;
+            if (toBatch) {
+              /* Scan-all-first: park the pages in the tray, auto-crop
+                 them in the background, and keep capturing. Editing
+                 happens once, after Done. */
+              pendingBatch = pendingBatch.concat(newPages);
+              newPages.forEach(function (page) { scheduleProcess(page, 30); });
+              renderBatchTray();
+              return;
+            }
             var pdfOnly = imageCount === 0 && pdfCount > 0;
             if (pdfOnly) returnToEdit = true;
             finishAdd(newPages, pdfOnly
@@ -3260,7 +3471,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             var btn = document.createElement("button");
             btn.type = "button";
             btn.className = "thumb";
-            btn.setAttribute("aria-label", "Select page " + (i + 1));
+            btn.setAttribute("aria-label", "Select page " + (i + 1) + (page.found ? "" : " (edges not auto-detected)"));
             btn.setAttribute("aria-pressed", sel && page.id === sel.id ? "true" : "false");
             btn.dataset.action = "select";
             btn.dataset.id = page.id;
@@ -3297,6 +3508,10 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           add.appendChild(camBtn);
           add.appendChild(plusBtn);
           box.appendChild(add);
+          var selBtn = box.querySelector('[aria-pressed="true"]');
+          if (selBtn && selBtn.scrollIntoView) {
+            try { selBtn.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* older browser */ }
+          }
         }
 
         function renderEditor() {
@@ -3324,6 +3539,9 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             $("crop-hint").textContent = page.found
               ? "Page edges found automatically. Drag any corner to fine-tune."
               : "Couldn't find the page edges in this photo — drag the corners onto the paper.";
+            $("looks-good-btn").textContent = index < pages.length - 1
+              ? "Next page →"
+              : (pages.length > 1 ? "Enhance pages →" : "Looks good →");
           } else if (mode === "edit") {
             renderPreview();
             renderToolGrid();
@@ -3341,9 +3559,14 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             $("contrast").value = page.contrast;
             $("contrast-val").textContent = page.contrast;
             $("apply-all-btn").classList.toggle("hidden", pages.length <= 1);
+            var enhNext = $("enhance-next-btn");
+            enhNext.classList.toggle("hidden", pages.length <= 1);
+            enhNext.textContent = index < pages.length - 1 ? "Next page →" : "Edit pages →";
           }
 
           $("page-count").textContent = "Page " + (index + 1) + " of " + pages.length;
+          $("prev-page-btn").disabled = index <= 0;
+          $("next-page-btn").disabled = index >= pages.length - 1;
           $("move-earlier").disabled = index <= 0;
           $("move-later").disabled = index >= pages.length - 1;
           $("remove-ops").classList.toggle("hidden", confirmRemove);
@@ -3462,6 +3685,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             pages.length + " page" + (pages.length === 1 ? "" : "s") +
             " · quality " + imageQuality + "%" +
             " · up to " + longEdge + " px long edge" +
+            (pageSize === "fit" ? " · no border" :
+              " · " + (pageSize === "a4" ? "A4" : "Letter") + " full sheet") +
             (docEdit.pin ? " · PIN protected" : "");
         }
         function updateEstimate() {
@@ -3497,6 +3722,38 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           $("compression-help").textContent = COMPRESSIONS[compression].help;
           $("export-pin-note").classList.toggle("hidden", !docEdit.pin);
         }
+        /* Live page preview: the box is the exact shape of the PDF
+           page and the scan fills it edge to edge, so what you see is
+           what the PDF page looks like — no white border. */
+        function renderSizePreview() {
+          var page = selected() || pages[0];
+          var help = {
+            fit: "No border: each PDF page is exactly the shape of its scan, filled edge to edge. Nothing is trimmed.",
+            a4: "A4 full sheet: the scan fills the whole A4 page edge to edge, with no white border. If the scan shape differs from A4, a sliver at the edges is trimmed.",
+            letter: "Letter full sheet: the scan fills the whole Letter page edge to edge, with no white border. If the scan shape differs from Letter, a sliver at the edges is trimmed."
+          };
+          $("size-help").textContent = help[pageSize] || help.fit;
+          if (!page) return;
+          var imgW = page.processedCanvas ? page.processedCanvas.width : page.srcW;
+          var imgH = page.processedCanvas ? page.processedCanvas.height : page.srcH;
+          var aspect;
+          if (pageSize === "fit") {
+            aspect = imgW / imgH;
+          } else {
+            var size = pageSize === "a4" ? { w: 595.28, h: 841.89 } : { w: 612, h: 792 };
+            aspect = imgW > imgH ? size.h / size.w : size.w / size.h;
+          }
+          var boxW = 120 * aspect, boxH = 120;
+          if (boxW > 190) { boxW = 190; boxH = 190 / aspect; }
+          var box = $("export-page");
+          box.style.width = Math.round(boxW) + "px";
+          box.style.height = Math.round(boxH) + "px";
+          $("export-preview-img").src = page.processedUrl || page.srcUrl;
+          var idx = pages.indexOf(page);
+          $("export-preview-cap").textContent =
+            "Page " + (idx + 1) + " of " + pages.length + ", exactly as it will " +
+            "appear in the PDF — filled edge to edge, no white border.";
+        }
         function openExport() {
           $("export-heading").textContent =
             "Export " + pages.length + " page" + (pages.length === 1 ? "" : "s");
@@ -3505,6 +3762,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             btn.setAttribute("aria-pressed", btn.dataset.size === pageSize ? "true" : "false");
           });
           renderExportSettings();
+          renderSizePreview();
           lastFocus = document.activeElement;
           $("export-modal").classList.remove("hidden");
           document.body.classList.add("modal-open");
@@ -5062,7 +5320,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
               var landscape = page.width > page.height;
               pw = landscape ? size.h : size.w;
               ph = landscape ? size.w : size.h;
-              var scale = Math.min((pw - 56) / page.width, (ph - 56) / page.height);
+              var scale = Math.max(pw / page.width, ph / page.height); /* cover the sheet: no white border */
               drawW = page.width * scale; drawH = page.height * scale;
               drawX = (pw - drawW) / 2; drawY = (ph - drawH) / 2;
             }
@@ -5130,7 +5388,12 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         function onPick(input) {
           input.addEventListener("cancel", function () { returnToEdit = false; });
           input.addEventListener("change", function () {
-            if (input.files && input.files.length) addFiles(input.files);
+            if (input.files && input.files.length) {
+              addFiles(input.files, {
+                batch: batchMode &&
+                  (input.id === "camera-input" || input.id === "gallery-input")
+              });
+            }
             input.value = "";
           });
         }
@@ -5144,6 +5407,20 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           onPick($("pdf-input"));
 
           $("take-photo-btn").addEventListener("click", function () { $("camera-input").click(); });
+          $("batch-photo-btn").addEventListener("click", startBatch);
+          $("batch-add-btn").addEventListener("click", startBatch);
+          $("batch-next-btn").addEventListener("click", function () { $("camera-input").click(); });
+          $("batch-choose-btn").addEventListener("click", function () { $("gallery-input").click(); });
+          $("batch-done-btn").addEventListener("click", finishBatch);
+          $("batch-cancel-btn").addEventListener("click", cancelBatch);
+          $("batch-thumbs").addEventListener("click", function (e) {
+            var btn = e.target.closest ? e.target.closest("[data-batch-remove]") : null;
+            if (!btn) return;
+            pendingBatch = pendingBatch.filter(function (pg) {
+              return pg.id !== btn.dataset.batchRemove;
+            });
+            renderBatchTray();
+          });
           $("choose-photos-btn").addEventListener("click", function () { $("gallery-input").click(); });
           $("upload-pdf-btn").addEventListener("click", function () { $("pdf-input").click(); });
           $("sample-btn").addEventListener("click", addSample);
@@ -5170,12 +5447,12 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             e.preventDefault();
             e.stopPropagation();
             dropZone.classList.remove("drag-over");
-            if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+            if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files, { batch: batchMode });
           });
           window.addEventListener("dragover", function (e) { e.preventDefault(); });
           window.addEventListener("drop", function (e) {
             e.preventDefault();
-            if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+            if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files, { batch: batchMode });
           });
           document.addEventListener("paste", function (e) {
             if (!e.clipboardData) return;
@@ -5187,7 +5464,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
                 if (f) files.push(f);
               }
             });
-            if (files.length) addFiles(files);
+            if (files.length) addFiles(files, { batch: batchMode });
           });
 
           $("editor-back").addEventListener("click", function () { view = "home"; render(); });
@@ -5195,7 +5472,31 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           $("export-open-btn").addEventListener("click", openExport);
           $("tab-crop").addEventListener("click", function () { setMode("crop"); });
           $("tab-enhance").addEventListener("click", function () { setMode("enhance"); });
-          $("looks-good-btn").addEventListener("click", function () { setMode("enhance"); });
+          var stepPage = function (dir) {
+            var page = selected();
+            if (!page) return;
+            var idx = pages.indexOf(page) + dir;
+            if (idx < 0 || idx >= pages.length) return;
+            selectPage(pages[idx].id);
+          };
+          $("prev-page-btn").addEventListener("click", function () { stepPage(-1); });
+          $("next-page-btn").addEventListener("click", function () { stepPage(1); });
+          $("looks-good-btn").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            var idx = pages.indexOf(page);
+            if (idx < pages.length - 1) { selectPage(pages[idx + 1].id); return; }
+            if (pages.length > 1) selectedId = pages[0].id;
+            setMode("enhance");
+          });
+          $("enhance-next-btn").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            var idx = pages.indexOf(page);
+            if (idx < pages.length - 1) { selectPage(pages[idx + 1].id); return; }
+            selectedId = pages[0].id;
+            setMode("edit");
+          });
 
           $("auto-detect-btn").addEventListener("click", function () {
             var page = selected();
@@ -5309,6 +5610,19 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             if (e.target === $("export-modal")) closeExport();
           });
           document.addEventListener("keydown", function (e) {
+            if ((e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+                view === "editor" && pages.length > 1 &&
+                $("export-modal").classList.contains("hidden") &&
+                $("pdf-pass-modal").classList.contains("hidden")) {
+              var t = e.target;
+              var tag = t && t.tagName;
+              if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+                  (t && t.isContentEditable) ||
+                  (t && t.classList && t.classList.contains("corner-handle"))) return;
+              e.preventDefault();
+              stepPage(e.key === "ArrowRight" ? 1 : -1);
+              return;
+            }
             if (e.key !== "Escape") return;
             if (!$("pdf-pass-modal").classList.contains("hidden")) {
               settlePdfPassword(null);
@@ -5327,6 +5641,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             Array.prototype.forEach.call($("size-row").children, function (b) {
               b.setAttribute("aria-pressed", b.dataset.size === pageSize ? "true" : "false");
             });
+            renderSizePreview();
             scheduleEstimate(0);
           });
           $("image-quality").addEventListener("input", function (e) {
