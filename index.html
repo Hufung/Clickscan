@@ -3,7 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#edf2ef" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1116" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Clickscan" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="description" content="Clickscan — scan paper to PDF in your browser: photograph a page, auto-crop the edges, straighten, enhance, and export a multi-page PDF." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314c38e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2'/%3E%3Cpath d='M7 12h10'/%3E%3C/svg%3E" />
     <title>Clickscan — Scan paper to PDF</title>
@@ -452,14 +458,422 @@
         font-size: 0.875rem; font-weight: 500;
         box-shadow: 0 12px 32px rgba(0,0,0,0.45);
       }
+
+      /* ================================================================
+         Cross-platform & responsive layer
+         Fits small phones, foldables / split-screen, tablets, laptops
+         and wide desktops, in portrait and landscape, following the
+         system light/dark setting, with notch safe areas, touch-sized
+         targets on coarse pointers and hover states on fine ones.
+         ================================================================ */
+      :root {
+        color-scheme: light dark;
+        --stage-h: 46vh;
+        --stage-h: 46dvh;
+        --preview-h: 42vh;
+        --preview-h: 42dvh;
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-right: env(safe-area-inset-right, 0px);
+        --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        --safe-left: env(safe-area-inset-left, 0px);
+        --shadow: rgba(0, 0, 0, 0.45);
+        font-family: "Avenir Next", Avenir, system-ui, -apple-system,
+          "Segoe UI", Roboto, "Helvetica Neue", "PingFang HK",
+          "PingFang TC", "Microsoft JhengHei", "Noto Sans TC",
+          "Noto Sans", Arial, sans-serif;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #edf2ef;
+          --surface: #ffffff;
+          --surface-2: #e3ebe7;
+          --text: #12211b;
+          --dim: #4f6259;
+          --border: #c9d6cf;
+          --accent: #067a5b;
+          --accent-dim: rgba(6, 122, 91, 0.12);
+          --on-accent: #ffffff;
+          --amber: #b26a00;
+          --danger: #c73e33;
+          --paper: #ffffff;
+          --shadow: rgba(18, 40, 32, 0.18);
+        }
+      }
+      html {
+        overflow-x: hidden;
+        overflow-x: clip;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        scrollbar-gutter: stable;
+      }
+      body {
+        overflow-x: hidden;
+        overflow-x: clip;
+        padding-top: var(--safe-top);
+        padding-bottom: var(--safe-bottom);
+      }
+      body.modal-open { overflow: hidden; }
+      img, canvas, svg { max-width: 100%; }
+      button { line-height: 1.25; white-space: normal; }
+      .wrap {
+        width: 100%;
+        padding-left: max(clamp(1rem, 4vw, 2rem), var(--safe-left));
+        padding-right: max(clamp(1rem, 4vw, 2rem), var(--safe-right));
+      }
+      .home-main, .home-side { min-width: 0; }
+      .file-input {
+        position: absolute; width: 1px; height: 1px;
+        opacity: 0; overflow: hidden; clip: rect(0 0 0 0);
+        white-space: nowrap; pointer-events: none;
+      }
+      .coarse-only { display: none; }
+
+      /* home */
+      .viewfinder {
+        padding: clamp(1.5rem, 5vw, 2.5rem) clamp(1.25rem, 4vw, 2rem) clamp(1.25rem, 4vw, 2rem);
+        box-shadow: 0 18px 44px var(--shadow);
+      }
+      .hero { max-width: 34rem; }
+      .hero h1 { font-size: clamp(1.5rem, 2.2vw + 1rem, 2.375rem); overflow-wrap: anywhere; }
+      .hero-actions .btn { min-width: 0; }
+      .draft { flex-wrap: wrap; border-color: rgba(20, 195, 142, 0.4); }
+      .draft { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+      .draft .draft-text { flex: 1 1 10rem; }
+      .draft .draft-title, .draft .draft-sub { overflow-wrap: anywhere; }
+      .steps li, .tips { min-width: 0; }
+      .steps p, .tips li { overflow-wrap: anywhere; }
+
+      /* editor */
+      .editor {
+        min-height: calc(100vh - var(--safe-bottom));
+        min-height: calc(100dvh - var(--safe-bottom));
+      }
+      .editor-head, .stage, .editor-foot { min-width: 0; }
+      .title-input { text-overflow: ellipsis; }
+      .stage { min-height: 0; }
+      .crop-stage {
+        flex-shrink: 0;
+        width: min(calc(100% - 1.5rem), calc(var(--stage-h) * var(--ratio, 0.75)));
+        aspect-ratio: var(--ratio, 0.75);
+      }
+      .crop-stage > img { -webkit-user-drag: none; }
+      .magnifier {
+        max-width: calc(100vw - 2rem);
+        box-shadow: 0 10px 28px var(--shadow), 0 0 0 1px rgba(0, 0, 0, 0.25);
+      }
+      .stage-hint { overflow-wrap: anywhere; }
+      .tool-btn { justify-content: center; text-align: center; }
+      .stage-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+        width: 100%;
+        max-width: 28rem;
+      }
+      .filter-row { width: 100%; max-width: 28rem; flex-wrap: nowrap; }
+      .filter-row button { flex: 1 1 0; min-width: 0; padding-left: 0.25rem; padding-right: 0.25rem; }
+      .preview-box { max-height: var(--preview-h); min-height: 8rem; }
+      .preview-box img {
+        max-height: var(--preview-h);
+        max-width: calc(100% - 0.5rem);
+        object-fit: contain;
+        box-shadow: 0 18px 44px var(--shadow);
+      }
+      .sliders > div { min-width: 0; }
+      .sliders label { gap: 0.5rem; }
+      .page-count { overflow-wrap: anywhere; }
+      .small-btn { justify-content: center; text-align: center; }
+      .thumbs { min-width: 0; }
+      .thumb-add { height: 5rem; }
+      .thumb-add button { flex: 1 1 0; height: auto; min-height: 2.25rem; }
+
+      /* modal / busy / toast */
+      .modal-backdrop {
+        padding-top: var(--safe-top);
+        padding-left: var(--safe-left);
+        padding-right: var(--safe-right);
+      }
+      .modal {
+        width: min(28rem, 100%);
+        max-height: 92vh;
+        max-height: 92dvh;
+        padding-bottom: calc(1.25rem + var(--safe-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        outline: none;
+      }
+      .size-row button, .compress-row button { min-width: 0; overflow-wrap: anywhere; }
+      .compress-row button span { display: block; }
+      .estimate > div { min-width: 0; }
+      .estimate-detail { overflow-wrap: anywhere; }
+      .busy-backdrop {
+        padding-top: var(--safe-top);
+        padding-left: max(1.5rem, var(--safe-left));
+        padding-right: max(1.5rem, var(--safe-right));
+        padding-bottom: var(--safe-bottom);
+      }
+      .busy-card { max-width: min(28rem, 100%); box-shadow: 0 18px 44px var(--shadow); }
+      .busy-card p { overflow-wrap: anywhere; }
+      .toast {
+        bottom: calc(1rem + var(--safe-bottom));
+        padding-left: max(1rem, var(--safe-left));
+        padding-right: max(1rem, var(--safe-right));
+      }
+      .toast p {
+        max-width: min(28rem, 100%);
+        border-radius: 1rem;
+        overflow-wrap: anywhere;
+        box-shadow: 0 12px 32px var(--shadow);
+      }
+
+      /* small phones, foldable cover screens, narrow split-screen */
+      @media (max-width: 380px) {
+        .viewfinder { padding: 1.25rem 1rem 1rem; margin-top: 0.75rem; }
+        .bracket { width: 1.25rem; height: 1.25rem; }
+        .hero p.lede { font-size: 0.875rem; }
+        .draft { gap: 0.75rem; padding: 0.875rem; }
+        .draft-actions { flex-direction: row; width: 100%; }
+        .draft-actions .chip-btn { flex: 1 1 0; }
+        .how { margin-top: 1.5rem; }
+        .editor-head { gap: 0.375rem; }
+        .title-input { padding: 0.5rem 0.375rem; }
+        .export-btn { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .stage-actions .tool-btn { flex: 1 1 8.5rem; }
+        .sliders { grid-template-columns: 1fr; gap: 0.5rem; }
+        .page-bar { flex-direction: column; align-items: stretch; }
+        .page-ops { width: 100%; }
+        .page-ops .small-btn { flex: 1 1 0; }
+        .modal { padding: 1rem; padding-bottom: calc(1rem + var(--safe-bottom)); }
+        .compress-row { grid-template-columns: repeat(2, 1fr); }
+        .estimate { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+        .estimate-size { font-size: 1.125rem; }
+      }
+
+      /* large phones / small tablets */
+      @media (min-width: 640px) {
+        :root {
+          --stage-h: 48vh; --stage-h: 48dvh;
+          --preview-h: 44vh; --preview-h: 44dvh;
+        }
+        .hero-actions { flex-direction: row; }
+        .hero-actions .btn { flex: 1 1 0; width: auto; }
+        .stage-actions { display: flex; flex-wrap: nowrap; width: auto; max-width: none; }
+        .stage-actions .tool-btn { white-space: nowrap; }
+        .mode-tabs { max-width: 28rem; }
+        .sliders { max-width: 32rem; }
+        .thumb img { width: 4.5rem; height: 5.625rem; }
+        .thumb-add { height: 5.625rem; }
+        .thumb-add button { width: 4.5rem; }
+        .modal-backdrop { padding: 1.5rem; padding-top: max(1.5rem, var(--safe-top)); }
+        .modal {
+          max-height: calc(100vh - 3rem);
+          max-height: calc(100dvh - 3rem);
+          padding-bottom: 1.25rem;
+        }
+      }
+
+      /* tablets */
+      @media (min-width: 768px) {
+        :root {
+          --stage-h: 50vh; --stage-h: 50dvh;
+          --preview-h: 46vh; --preview-h: 46dvh;
+        }
+        .wrap { max-width: 56rem; }
+        #editor-view { max-width: 60rem; }
+        .viewfinder { margin-top: 1.5rem; }
+        .steps { gap: 1rem; }
+        .modal { max-width: 30rem; }
+      }
+
+      /* laptops / desktops: home becomes two columns, editor widens */
+      @media (min-width: 1024px) {
+        :root {
+          --stage-h: 54vh; --stage-h: 54dvh;
+          --preview-h: 50vh; --preview-h: 50dvh;
+        }
+        .wrap { max-width: 72rem; }
+        #editor-view { max-width: 80rem; }
+        #home-view {
+          display: grid;
+          grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+          grid-template-areas: "main side" "foot foot";
+          column-gap: 2rem;
+          align-items: start;
+        }
+        .home-main {
+          grid-area: main;
+          display: flex; flex-direction: column; gap: 1rem;
+          padding-top: 2rem;
+        }
+        .home-side {
+          grid-area: side;
+          display: flex; flex-direction: column; gap: 1rem;
+          padding-top: 2rem;
+        }
+        .home-main .viewfinder, .home-main .draft,
+        .home-side .how, .home-side .tips { margin-top: 0; }
+        .home-side .steps { grid-template-columns: 1fr; }
+        .home-foot { grid-area: foot; }
+        .thumb img { width: 5rem; height: 6.25rem; }
+        .thumb-add { height: 6.25rem; }
+        .thumb-add button { width: 5rem; }
+      }
+
+      /* wide desktops */
+      @media (min-width: 1440px) {
+        :root {
+          --stage-h: 56vh; --stage-h: 56dvh;
+          --preview-h: 52vh; --preview-h: 52dvh;
+        }
+        .wrap { max-width: 84rem; }
+        #editor-view { max-width: 88rem; }
+        #home-view { column-gap: 2.5rem; }
+      }
+
+      /* touch devices: 44px+ targets, touch wording */
+      @media (pointer: coarse) {
+        .icon-btn, .modal-close { width: 2.75rem; height: 2.75rem; }
+        .chip-btn, .small-btn, .filter-row button,
+        .tool-btn, .mode-tabs button, .export-btn { min-height: 2.75rem; }
+        .corner-handle { width: 3rem; height: 3rem; }
+        input[type="range"] { min-height: 2.75rem; }
+        .coarse-only { display: inline; }
+        .fine-only { display: none; }
+      }
+
+      /* mouse / trackpad: hover feedback */
+      @media (hover: hover) and (pointer: fine) {
+        .btn, .tool-btn, .filter-row button, .small-btn, .chip-btn,
+        .icon-btn, .size-row button, .compress-row button,
+        .thumb-add button, .modal-close {
+          transition: background-color 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+        }
+        .btn:hover, .export-btn:hover { filter: brightness(1.07); }
+        .tool-btn:hover, .filter-row button:hover, .small-btn:hover,
+        .chip-surface:hover, .size-row button:hover,
+        .compress-row button:hover, .thumb-add button:hover,
+        .modal-close:hover { background: var(--surface); }
+        .icon-btn:hover { border-color: var(--accent); }
+        .thumb:hover { box-shadow: 0 0 0 2px var(--accent-dim), 0 0 0 3px var(--accent); }
+        .corner-handle:hover .corner-dot { width: 1.5rem; height: 1.5rem; }
+      }
+
+      /* short landscape (phones sideways, split-screen): editor gets a
+         side rail for pages so the scan and its controls fit the height */
+      @media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
+        :root {
+          --stage-h: 54vh; --stage-h: 54dvh;
+          --preview-h: 30vh; --preview-h: 30dvh;
+        }
+        .viewfinder { margin-top: 0.75rem; padding-top: 1.25rem; padding-bottom: 1rem; }
+        .hero h1 { font-size: 1.5rem; }
+        .hero-actions { margin-top: 1rem; }
+        .hero .hint { margin-top: 0.75rem; }
+        .how { margin-top: 1.25rem; }
+        .editor {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 16rem;
+          grid-template-rows: auto minmax(0, 1fr);
+          grid-template-areas: "head tabs" "stage foot";
+          column-gap: 1rem;
+          row-gap: 0.5rem;
+          padding-bottom: 0.75rem;
+        }
+        .editor-head { grid-area: head; padding-top: 0.5rem; }
+        .mode-tabs { grid-area: tabs; width: 100%; max-width: none; margin: 0; align-self: center; }
+        .stage { grid-area: stage; justify-content: flex-start; padding: 0.5rem 0; }
+        .editor-foot {
+          grid-area: foot;
+          align-self: stretch;
+          max-height: 100%;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding-right: 0.25rem;
+          scrollbar-width: thin;
+        }
+        .stage-hint { margin-top: 0.5rem; font-size: 0.8125rem; }
+        .stage-actions, .filter-row, .sliders { margin-top: 0.5rem; }
+        .stage-actions { flex-wrap: wrap; justify-content: center; }
+        .tool-btn, .filter-row button, .small-btn,
+        .mode-tabs button, .export-btn { min-height: 2.5rem; }
+        input[type="range"] { min-height: 2.25rem; }
+        .page-bar { flex-direction: column; align-items: stretch; }
+        .page-ops { width: 100%; }
+        .page-ops .small-btn { flex: 1 1 0; }
+        .thumbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .thumb img { width: 100%; height: auto; aspect-ratio: 4 / 5; }
+        .thumb-add { grid-column: 1 / -1; flex-direction: row; height: auto; }
+        .thumb-add button { width: auto; min-height: 2.75rem; }
+        .modal-backdrop { align-items: center; padding: 0.5rem; }
+        .modal {
+          max-width: 36rem;
+          max-height: calc(100vh - 1rem);
+          max-height: calc(100dvh - 1rem);
+          border-radius: 1.5rem;
+          padding: 1rem 1.25rem;
+        }
+        .modal-actions { flex-direction: row; }
+        .modal-actions .btn { flex: 1 1 0; width: auto; }
+      }
+      @media (orientation: landscape) and (max-height: 500px) and (min-width: 1024px) {
+        :root {
+          --stage-h: 58vh; --stage-h: 58dvh;
+          --preview-h: 34vh; --preview-h: 34dvh;
+        }
+        .editor { grid-template-columns: minmax(0, 1fr) 18rem; }
+      }
+
+      /* older browsers without aspect-ratio still size the crop stage */
+      @supports not (aspect-ratio: 1) {
+        .crop-stage::before {
+          content: "";
+          display: block;
+          padding-top: calc(100% * var(--ratio-inv, 1.333));
+        }
+        .thumb img { height: 5rem; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .btn:active { transform: none; }
+        .corner-dot { transition: none; }
+      }
+
+      /* Windows High Contrast / forced colours */
+      @media (forced-colors: active) {
+        .btn, .tool-btn, .filter-row button, .small-btn, .chip-btn,
+        .icon-btn, .export-btn, .mode-tabs button, .size-row button,
+        .compress-row button, .thumb-add button, .modal-close,
+        .viewfinder, .steps li, .tips, .draft, .modal, .estimate {
+          border: 1px solid ButtonText;
+        }
+        [aria-pressed="true"] { background: Highlight; color: HighlightText; }
+        .bracket { border-color: Highlight; }
+        .scanline { background: Highlight; }
+        .corner-dot { background: Highlight; border-color: ButtonText; }
+      }
+
+      @media print {
+        body { background: #fff; color: #000; padding: 0; }
+        .wrap { max-width: none; }
+        .hero-actions, .sample-btn, .stage-actions, .editor-foot,
+        .mode-tabs, .export-btn, .icon-btn, .filter-row, .sliders,
+        .corner-handle, .magnifier, .modal-backdrop, .toast, .busy-backdrop {
+          display: none !important;
+        }
+        .viewfinder, .steps li, .tips { background: #fff; border-color: #999; box-shadow: none; }
+        .preview-box, .preview-box img { max-height: none; }
+        .preview-box img { width: 100%; box-shadow: none; }
+        .crop-stage { width: 100%; }
+      }
     </style>
   </head>
   <body>
-    <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo of a page" />
-    <input id="gallery-input" type="file" accept="image/*" multiple class="hidden" aria-label="Choose page photos" />
+    <input id="camera-input" type="file" accept="image/*,.heic,.heif" capture="environment" class="file-input" tabindex="-1" aria-hidden="true" />
+    <input id="gallery-input" type="file" accept="image/*,.heic,.heif" multiple class="file-input" tabindex="-1" aria-hidden="true" />
 
     <!-- ======================================================== home -->
     <main id="home-view" class="wrap">
+      <div class="home-main">
       <section id="drop-zone" class="viewfinder" aria-label="Scan a page">
         <span class="bracket tl" aria-hidden="true"></span>
         <span class="bracket tr" aria-hidden="true"></span>
@@ -487,8 +901,9 @@
             </button>
           </div>
           <p class="hint">
-            Multiple photos become one multi-page PDF. You can also drop image
-            files here, or paste an image.
+            Multiple photos become one multi-page PDF.
+            <span class="fine-only">You can also drop image files here, or paste an image.</span>
+            <span class="coarse-only">Add one page at a time, or pick several from your photos.</span>
           </p>
           <button type="button" id="sample-btn" class="sample-btn">No page handy? Try a sample page</button>
         </div>
@@ -505,7 +920,9 @@
           <button type="button" id="draft-discard" class="chip-btn chip-surface">Discard</button>
         </div>
       </section>
+      </div>
 
+      <div class="home-side">
       <section class="how" aria-label="How it works">
         <h2>How it works</h2>
         <ol class="steps">
@@ -535,6 +952,7 @@
           </ul>
         </div>
       </section>
+      </div>
 
       <p class="home-foot">
         Photos are processed entirely on your device — nothing is uploaded,
@@ -549,7 +967,7 @@
           <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         <label class="sr-only" for="scan-title">Document title</label>
-        <input id="scan-title" class="title-input" type="text" placeholder="Document title" autocomplete="off" />
+        <input id="scan-title" class="title-input" type="text" placeholder="Document title" autocomplete="off" autocapitalize="words" enterkeyhint="done" />
         <button type="button" id="export-open-btn" class="export-btn">Export PDF</button>
       </header>
 
@@ -632,7 +1050,7 @@
 
     <!-- ================================================= export modal -->
     <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-heading">
-      <div class="modal" id="export-card">
+      <div class="modal" id="export-card" tabindex="-1">
         <div class="modal-head">
           <div>
             <h2 id="export-heading">Export</h2>
@@ -643,7 +1061,7 @@
           </button>
         </div>
         <label class="field-label" for="export-title">Document title</label>
-        <input id="export-title" class="text-input" type="text" placeholder="e.g. Chinese essay draft" autocomplete="off" />
+        <input id="export-title" class="text-input" type="text" placeholder="e.g. Chinese essay draft" autocomplete="off" autocapitalize="words" enterkeyhint="done" />
         <p class="field-label" id="page-size-label">PDF page size</p>
         <div class="size-row" role="group" aria-labelledby="page-size-label" id="size-row">
           <button type="button" data-size="a4" aria-pressed="true">A4</button>
@@ -1994,27 +2412,86 @@ function rawToCanvas(raw) {
   return canvas;
 }
 async function fileToCanvas(file, maxDim = 3000) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
-  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const ctx = canvas.getContext("2d");
-  if (!ctx)
-    throw new Error("Canvas is not available in this browser.");
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas;
+  let source = null;
+  let objectUrl = null;
+  try {
+    if (typeof createImageBitmap === "function") {
+      try {
+        source = await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch {
+        try {
+          source = await createImageBitmap(file);
+        } catch {
+          source = null;
+        }
+      }
+    }
+    if (!source) {
+      objectUrl = URL.createObjectURL(file);
+      source = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("This browser could not read that photo."));
+        img.src = objectUrl;
+      });
+    }
+    const srcW = source.naturalWidth || source.width;
+    const srcH = source.naturalHeight || source.height;
+    if (!srcW || !srcH)
+      throw new Error("This browser could not read that photo.");
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(srcW * scale));
+    canvas.height = Math.max(1, Math.round(srcH * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx)
+      throw new Error("Canvas is not available in this browser.");
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    if (source && typeof source.close === "function")
+      source.close();
+    if (objectUrl)
+      URL.revokeObjectURL(objectUrl);
+  }
 }
 function canvasToJpegBytes(canvas, quality = 0.85) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
+    const fail = () => reject(new Error("Could not encode the page image."));
+    const done = (blob) => {
       if (!blob) {
-        reject(new Error("Could not encode the page image."));
+        fail();
         return;
       }
-      blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf))).catch(reject);
-    }, "image/jpeg", quality);
+      if (typeof blob.arrayBuffer === "function") {
+        blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf))).catch(reject);
+      } else if (typeof FileReader === "function") {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result));
+        reader.onerror = () => reject(reader.error || new Error("Could not encode the page image."));
+        reader.readAsArrayBuffer(blob);
+      } else {
+        fail();
+      }
+    };
+    if (typeof canvas.toBlob === "function") {
+      try {
+        canvas.toBlob(done, "image/jpeg", quality);
+      } catch {
+        fail();
+      }
+    } else {
+      try {
+        const base64 = (canvas.toDataURL("image/jpeg", quality).split(",")[1]) || "";
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0;i < binary.length; i++)
+          bytes[i] = binary.charCodeAt(i);
+        resolve(bytes);
+      } catch {
+        fail();
+      }
+    }
   });
 }
 
@@ -2069,6 +2546,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         var pageSeq = 0;
         var noticeTimer = null;
         var processTimers = {};
+        var lastFocus = null;
 
         function selected() {
           for (var i = 0; i < pages.length; i++) {
@@ -2185,9 +2663,17 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         /* ---------------------------------------------------- intake */
         function canvasToObjectUrl(canvas) {
           return new Promise(function (resolve) {
-            canvas.toBlob(function (blob) {
-              resolve(blob ? URL.createObjectURL(blob) : canvas.toDataURL());
-            }, "image/jpeg", 0.85);
+            if (typeof canvas.toBlob !== "function") {
+              resolve(canvas.toDataURL("image/jpeg", 0.85));
+              return;
+            }
+            try {
+              canvas.toBlob(function (blob) {
+                resolve(blob ? URL.createObjectURL(blob) : canvas.toDataURL("image/jpeg", 0.85));
+              }, "image/jpeg", 0.85);
+            } catch (e) {
+              resolve(canvas.toDataURL("image/jpeg", 0.85));
+            }
           });
         }
 
@@ -2243,10 +2729,11 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
 
         function addFiles(fileList) {
           var images = Array.prototype.filter.call(fileList, function (f) {
-            return f.type && f.type.indexOf("image/") === 0;
+            return (f.type && f.type.indexOf("image/") === 0) ||
+              /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name || "");
           });
           if (!images.length) {
-            showNotice("That file is not a photo. Pick a JPG or PNG image of the page.");
+            showNotice("That file is not a photo. Pick a JPG, PNG or other photo of the page.");
             return Promise.resolve();
           }
           var newPages = [];
@@ -2264,7 +2751,11 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             }).then(function (page) {
               newPages.push(page);
             }).catch(function () {
-              showNotice("One photo could not be read and was skipped.");
+              var heic = /\.hei[cf]$/i.test(file.name || "") ||
+                /image\/hei[cf]/i.test(file.type || "");
+              showNotice(heic
+                ? "That HEIC photo could not be read in this browser. Convert it to JPG, or open Clickscan in Safari on iPhone or iPad."
+                : "One photo could not be read and was skipped.");
             });
           });
           return chain.then(function () {
@@ -2414,7 +2905,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             btn.appendChild(dot);
             btn.addEventListener("pointerdown", function (e) {
               e.preventDefault();
-              btn.setPointerCapture(e.pointerId);
+              try { btn.setPointerCapture(e.pointerId); } catch (err) { /* drag still works without capture */ }
               dragging = i;
               btn.classList.add("dragging");
               moveCorner(i, e);
@@ -2433,6 +2924,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             };
             btn.addEventListener("pointerup", end);
             btn.addEventListener("pointercancel", end);
+            btn.addEventListener("lostpointercapture", end);
             btn.addEventListener("keydown", function (e) {
               var step = e.shiftKey ? 0.02 : 0.005;
               var dx = 0, dy = 0;
@@ -2481,8 +2973,10 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           positionCorners(page);
           var mag = $("magnifier");
           mag.classList.remove("hidden");
-          mag.style.left = (point.x * 100) + "%";
-          mag.style.top = "calc(" + (point.y * 100) + "% - 88px)";
+          var magX = Math.min(Math.max(point.x * rect.width, 48), Math.max(48, rect.width - 48));
+          var magY = point.y * rect.height;
+          mag.style.left = magX + "px";
+          mag.style.top = (magY < 112 ? magY + 24 : magY - 112) + "px";
           mag.style.backgroundImage = "url(" + page.srcUrl + ")";
           mag.style.backgroundSize = (rect.width * 2.4) + "px " + (rect.height * 2.4) + "px";
           mag.style.backgroundPosition =
@@ -2545,6 +3039,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           add.className = "thumb-add";
           var camBtn = document.createElement("button");
           camBtn.type = "button";
+          camBtn.className = "thumb-add-camera";
           camBtn.setAttribute("aria-label", "Take a photo of another page");
           camBtn.dataset.action = "camera";
           camBtn.innerHTML = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
@@ -2572,8 +3067,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           if (mode === "crop") {
             var stage = $("crop-stage");
             var ratio = page.srcW / page.srcH;
-            stage.style.width = "min(100%, calc(54dvh * " + ratio + "))";
-            stage.style.aspectRatio = page.srcW + " / " + page.srcH;
+            stage.style.setProperty("--ratio", String(ratio));
+            stage.style.setProperty("--ratio-inv", String(page.srcH / page.srcW));
             var img = $("crop-img");
             if (img.getAttribute("src") !== page.srcUrl) img.src = page.srcUrl;
             positionCorners(page);
@@ -2748,7 +3243,10 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             btn.setAttribute("aria-pressed", btn.dataset.size === pageSize ? "true" : "false");
           });
           renderExportSettings();
+          lastFocus = document.activeElement;
           $("export-modal").classList.remove("hidden");
+          document.body.classList.add("modal-open");
+          try { $("export-card").focus({ preventScroll: true }); } catch (e) { $("export-card").focus(); }
           scheduleEstimate(0);
         }
         function closeExport() {
@@ -2758,6 +3256,11 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             estimateTimer = null;
           }
           $("export-modal").classList.add("hidden");
+          document.body.classList.remove("modal-open");
+          if (lastFocus && document.contains(lastFocus) && typeof lastFocus.focus === "function") {
+            try { lastFocus.focus({ preventScroll: true }); } catch (e) { lastFocus.focus(); }
+          }
+          lastFocus = null;
         }
         function exportPdf() {
           setBusy("Building your PDF…");
@@ -2772,21 +3275,34 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         }
         function sharePdf() {
           setBusy("Building your PDF…");
+          var builtBlob = null;
+          var fileName = safeFilename(title) + ".pdf";
+          var downloadInstead = function () {
+            downloadBlob(builtBlob, fileName);
+            showNotice("Sharing is not available here, so the PDF was downloaded instead (" +
+              formatBytes(builtBlob.size) + ").");
+            closeExport();
+          };
           buildPdfBlob().then(function (blob) {
-            var file = new File([blob], safeFilename(title) + ".pdf", { type: "application/pdf" });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            builtBlob = blob;
+            var file = null;
+            try {
+              file = new File([blob], fileName, { type: "application/pdf" });
+            } catch (e) { file = null; }
+            var canShare = false;
+            try {
+              canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+            } catch (e) { canShare = false; }
+            if (canShare && navigator.share) {
               return navigator.share({ files: [file], title: title.trim() || "Scan" })
                 .then(function () { closeExport(); });
             }
-            downloadBlob(blob, file.name);
-            showNotice("Sharing is not available here, so the PDF was downloaded instead (" +
-              formatBytes(blob.size) + ").");
-            closeExport();
+            downloadInstead();
             return null;
           }).catch(function (err) {
-            if (!(err && err.name === "AbortError")) {
-              showNotice("Sharing failed. Download the PDF instead.");
-            }
+            if (err && err.name === "AbortError") return; /* user cancelled the share sheet */
+            if (builtBlob) downloadInstead();
+            else showNotice("Sharing failed. Download the PDF instead.");
           }).then(function () { setBusy(null); });
         }
 
