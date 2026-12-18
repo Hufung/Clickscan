@@ -1408,7 +1408,7 @@
               <input id="glare-strength" type="range" min="10" max="100" step="5" value="85" />
               <span class="val" id="glare-strength-val">85%</span>
             </div>
-            <p class="glare-note">Evens out the lighting across the page — soft shadows lift and highlight spots calm down, while text stays dark. Blown-out glare with no text left underneath can't be recovered.</p>
+            <p class="glare-note">Flattens the lighting across the page — crease shading, soft shadows and glare spots even out to clean white paper, while text and pen marks stay dark and coloured. Blown-out glare with no text left underneath can't be recovered.</p>
           </div>
           <div class="stage-actions">
             <button type="button" id="rotate-enhance-btn" class="tool-btn">
@@ -3143,34 +3143,74 @@ function estimateFlatten(raw, cols, rows) {
   return { status: "ok", points, bend: bendPx / h, confidence: overall.medianScore };
 }
 /* ------------------------------------------- glare & shadow removal
-   消除高光/陰暗: estimate the page's background illumination with a
-   morphological closing (which fills in text) plus a wide blur, then
-   divide it out per channel. Shadows brighten, glare spots dim back
-   toward paper white, and washed-out strokes inside a highlight get
-   extra darkening. Blown-out glare with no text detail left in the
-   pixels cannot be recovered — there is nothing to restore. */
+   消除高光/陰暗: estimate the page's background illumination from
+   paper pixels only, then divide it out. Content (text, pen,
+   highlighter, grey diagrams) is masked by sharp-edge seeds plus
+   region growing; illumination is interpolated across the mask by
+   normalised convolution at a fine scale, so it follows narrow
+   crease shading, fold bands, soft shadows and glare spots that a
+   morphological closing would fill in and leave behind. Four
+   residual passes (correct, re-measure, correct) flatten what the
+   smoothing kernel attenuates. The lighting's colour cast (warm
+   shadow, cool glare) is divided out per channel, a tone curve
+   pushes near-paper values to clean white while deepening ink, and
+   washed-out strokes inside a highlight get extra darkening.
+   Blown-out glare with no text detail left in the pixels cannot be
+   recovered — there is nothing to restore. */
+/* Separable sliding-window min/max (deque, O(n) at any radius),
+   edge-clamped. The column pass sweeps rows with one deque per
+   column so memory access stays sequential. */
 function morphPlane(src, w, h, radius, wantMax) {
   const tmp = new Float32Array(src.length);
   const out = new Float32Array(src.length);
-  const pick = wantMax ? Math.max : Math.min;
+  const dq = new Int32Array(w + radius * 2 + 2);
   for (let y = 0;y < h; y++) {
-    for (let x = 0;x < w; x++) {
-      let v = src[y * w + x] ?? 0;
-      for (let k = -radius;k <= radius; k++) {
-        const xx = clamp(x + k, 0, w - 1);
-        v = pick(v, src[y * w + xx] ?? 0);
+    const row = y * w;
+    let head = 0, tail = 0;
+    for (let x = -radius;x < w; x++) {
+      const add = x + radius < w ? x + radius : w - 1;
+      const av = src[row + add] ?? 0;
+      if (wantMax) {
+        while (tail > head && av >= (src[row + (dq[tail - 1] ?? 0)] ?? 0)) tail--;
+      } else {
+        while (tail > head && av <= (src[row + (dq[tail - 1] ?? 0)] ?? 0)) tail--;
       }
-      tmp[y * w + x] = v;
+      dq[tail++] = add;
+      if (x >= 0) {
+        while ((dq[head] ?? 0) < x - radius) head++;
+        tmp[row + x] = src[row + (dq[head] ?? 0)] ?? 0;
+      }
     }
   }
-  for (let y = 0;y < h; y++) {
+  const span = radius * 2 + 2;
+  const colDq = new Int32Array(w * span);
+  const heads = new Int32Array(w);
+  const tails = new Int32Array(w);
+  for (let y = -radius;y < h; y++) {
+    const add = y + radius < h ? y + radius : h - 1;
+    const addRow = add * w;
     for (let x = 0;x < w; x++) {
-      let v = tmp[y * w + x] ?? 0;
-      for (let k = -radius;k <= radius; k++) {
-        const yy = clamp(y + k, 0, h - 1);
-        v = pick(v, tmp[yy * w + x] ?? 0);
+      const base = x * span;
+      const head = heads[x] ?? 0;
+      let tail = tails[x] ?? 0;
+      const av = tmp[addRow + x] ?? 0;
+      if (wantMax) {
+        while (tail > head && av >= (tmp[(colDq[base + (tail - 1) % span] ?? 0) * w + x] ?? 0)) tail--;
+      } else {
+        while (tail > head && av <= (tmp[(colDq[base + (tail - 1) % span] ?? 0) * w + x] ?? 0)) tail--;
       }
-      out[y * w + x] = v;
+      colDq[base + tail % span] = add;
+      tails[x] = tail + 1;
+    }
+    if (y >= 0) {
+      const outRow = y * w, minRow = y - radius;
+      for (let x = 0;x < w; x++) {
+        const base = x * span;
+        let head = heads[x] ?? 0;
+        while ((colDq[base + head % span] ?? 0) < minRow) head++;
+        heads[x] = head;
+        out[outRow + x] = tmp[(colDq[base + head % span] ?? 0) * w + x] ?? 0;
+      }
     }
   }
   return out;
@@ -3190,59 +3230,268 @@ function planePercentile(plane, pct) {
 }
 function evenIllumination(raw, strength) {
   const s = clamp(strength == null ? 70 : strength, 0, 100) / 100;
-  if (s <= 0)
-    return raw;
-  const p = downscalePlanes(raw, 224);
-  const w = p.w, h = p.h;
-  const rClose = clamp(Math.round(Math.min(w, h) * 0.05), 4, 14);
-  const rBlur = clamp(Math.round(Math.min(w, h) * 0.07), 5, 22);
-  const bgPlanes = [p.r, p.g, p.b].map((plane) => {
-    const closed = morphPlane(morphPlane(plane, w, h, rClose, true), w, h, rClose, false);
-    return boxBlur(boxBlur(closed, w, h, rBlur), w, h, rBlur);
+  if (s <= 0) return raw;
+  const p = downscalePlanes(raw, 680);
+  const w = p.w, h = p.h, minDim = Math.min(w, h), n = w * h;
+  const gray = p.gray, sat = p.sat;
+
+  /* Coarse paper reference: a large closing fills text, diagrams and
+     shaded boxes, leaving roughly the brightest paper level nearby.
+     Only used to classify content vs paper, never as the gain field
+     (a closing also fills narrow crease shadows — that was the old
+     algorithm's failure). */
+  const rClose = clamp(Math.round(minDim * 0.10), 16, 64);
+  const closed = morphPlane(morphPlane(gray, w, h, rClose, true), w, h, rClose, false);
+  const rRefBlur = clamp(Math.round(minDim * 0.06), 8, 44);
+  const bgRef = boxBlur(boxBlur(closed, w, h, rRefBlur), w, h, rRefBlur);
+
+  /* Content mask. Seeds: sharp edges (text, pen, diagram borders,
+     highlighter edges) on pixels that are dark or strongly coloured
+     versus the paper reference. Crease shading has gentle gradients,
+     so it is not seeded. Seeds then grow into flat, similar-valued
+     interiors (grey boxes, shaded cells, thick strokes, highlighter)
+     but cannot climb a shading gradient or jump to paper. */
+  const grayB = boxBlur(gray, w, h, 1);
+  const satB = boxBlur(sat, w, h, 1);
+  const grad = new Float32Array(n);
+  const gradSat = new Float32Array(n);
+  const gradDirX = new Uint8Array(n);
+  for (let y = 1; y < h - 1; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const i = row + x;
+      const gx = Math.abs(grayB[i + 1] - grayB[i - 1]) * 0.5;
+      const gy = Math.abs(grayB[i + w] - grayB[i - w]) * 0.5;
+      grad[i] = gx > gy ? gx : gy;
+      gradDirX[i] = gx > gy ? 1 : 0;
+      const sx = Math.abs(satB[i + 1] - satB[i - 1]) * 0.5;
+      const sy = Math.abs(satB[i + w] - satB[i - w]) * 0.5;
+      gradSat[i] = sx > sy ? sx : sy;
+    }
+  }
+  const mask = new Uint8Array(n);
+  const seedRatio = new Float32Array(n);
+  const growTol = new Float32Array(n);
+  const growDepth = new Int16Array(n);
+  const queue = new Int32Array(n);
+  let qh = 0, qt = 0;
+  for (let y = 8; y < h - 8; y++) {
+    const row = y * w;
+    for (let x = 8; x < w - 8; x++) {
+      const i = row + x;
+      const g = grad[i], gs = gradSat[i];
+      const ratio = gray[i] / Math.max(20, bgRef[i]);
+      const coloured = sat[i] > 38;
+      /* A shaded cell / diagram edge is a step: gradient concentrated
+         at the edge, flat a few pixels either side. A crease flank
+         keeps its gradient for many pixels, so it is not seeded. */
+      const flank = gradDirX[i]
+        ? Math.max(grad[i - 3], grad[i + 3])
+        : Math.max(grad[i - 3 * w], grad[i + 3 * w]);
+      /* Seed must belong to the darker plateau beside the step
+         (inside a shaded cell / grey diagram), with paper on the
+         bright side — not shadowed paper beside a text stroke,
+         whose darker plateau is the stroke itself. */
+      const off = gradDirX[i] ? 7 : 7 * w;
+      const platA = gray[i - off], platB = gray[i + off];
+      const darkPlat = Math.min(platA, platB), brightPlat = Math.max(platA, platB);
+      const darkSide = Math.abs(gray[i] - darkPlat) < 12
+        && brightPlat > 0.93 * bgRef[i] && brightPlat - darkPlat > 18;
+      const stepEdge = g > 12 && ratio > 0.70 && ratio < 0.94 && flank < 0.6 * g && darkSide;
+      if ((g > 18 && ratio < 0.88) || (g > 26 && ratio < 0.93) || stepEdge
+          || (gs > 30 && coloured) || sat[i] > 58) {
+        mask[i] = 1;
+        seedRatio[i] = ratio;
+        /* Only clearly-content seeds may grow. Anti-aliased ramp
+           pixels around text have ratios like shadowed paper; letting
+           them grow leaks the mask into shadow bands and removes
+           them from the correction feedback. */
+        growTol[i] = stepEdge ? 0.035 : 0.07;
+        if (ratio < 0.62 || sat[i] > 45 || stepEdge) queue[qt++] = i;
+      }
+    }
+  }
+  /* Region-grow into content interiors. */
+  while (qh < qt) {
+    const i = queue[qh++];
+    const x = i % w;
+    const tryAdd = (j) => {
+      if (mask[j] || growDepth[i] >= 140) return;
+      if (grad[j] > 5.5) return;                    // shading slope, not flat content
+      if (Math.abs(gray[j] - gray[i]) > 11) return; // value jump (to paper)
+      if (Math.abs(sat[j] - sat[i]) > 30) return;
+      /* Ratio to the paper reference must stay near the seed's ratio:
+         shadowed paper can match a shaded cell's brightness, but its
+         ratio is far from the cell's, so the grow cannot leak out. */
+      const ratio = gray[j] / Math.max(20, bgRef[j]);
+      if (Math.abs(ratio - seedRatio[i]) > growTol[i]) return;
+      if (!(ratio < 0.93 || sat[j] > 36)) return;
+      mask[j] = 1;
+      seedRatio[j] = seedRatio[i];
+      growTol[j] = growTol[i];
+      growDepth[j] = growDepth[i] + 1;
+      queue[qt++] = j;
+    };
+    if (x > 0) tryAdd(i - 1);
+    if (x < w - 1) tryAdd(i + 1);
+    if (i >= w) tryAdd(i - w);
+    if (i < n - w) tryAdd(i + w);
+  }
+  /* Soft ring around the mask (see wgt below). */
+  const maskF = new Float32Array(n);
+  for (let i = 0; i < n; i++) maskF[i] = mask[i];
+  const maskD = morphPlane(maskF, w, h, 1, true);
+  const wgt = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    /* Soft ring around content: anti-aliased pixels count a little,
+       so paper beside text still feeds the correction, but stroke
+       pixels cannot drag the background estimate down. */
+    wgt[i] = mask[i] ? 0 : (maskD[i] > 0 ? 0.3 : 1);
+  }
+
+  /* Masked smoothing (normalised convolution) at two scales. The fine
+     scale follows crease bands; the coarse scale is a prior where
+     paper is scarce (dense text, large diagrams). Denominators are
+     shared by every pass. */
+  const rFine = clamp(Math.round(minDim * 0.006), 2, 5);
+  const rCoarse = clamp(Math.round(minDim * 0.07), 16, 48);
+  const denFine = boxBlur(boxBlur(wgt, w, h, rFine), w, h, rFine);
+  const denCoarse = boxBlur(boxBlur(wgt, w, h, rCoarse), w, h, rCoarse);
+  const PRIOR = 0.025;
+  const maskedBg = (values, fallback) => {
+    const vw = new Float32Array(n);
+    for (let i = 0; i < n; i++) vw[i] = values[i] * wgt[i];
+    const numFine = boxBlur(boxBlur(vw, w, h, rFine), w, h, rFine);
+    const numCoarse = boxBlur(boxBlur(vw, w, h, rCoarse), w, h, rCoarse);
+    const bg = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const coarse = denCoarse[i] > 0.03 ? numCoarse[i] / denCoarse[i]
+        : (typeof fallback === "number" ? fallback : fallback[i]);
+      bg[i] = (numFine[i] + PRIOR * coarse) / (denFine[i] + PRIOR);
+    }
+    return bg;
+  };
+
+  const bgLum0 = maskedBg(gray, bgRef);
+  const targetLum = clamp(planePercentile(bgLum0, 97), 242, 249);
+
+  /* Colour cast of the lighting: coarse masked background per channel,
+     expressed as a ratio to luminance. Targets keep the page's median
+     cast; local cast (warm shadow, cool glare) is divided out. */
+  const chanPlanes = [p.r, p.g, p.b];
+  const ratios = chanPlanes.map((plane) => {
+    const bgC = maskedBg(plane, bgRef);
+    const ratio = new Float32Array(n);
+    for (let i = 0; i < n; i++) ratio[i] = clamp(bgC[i] / Math.max(24, bgLum0[i]), 0.7, 1.4);
+    return ratio;
   });
-  const targets = bgPlanes.map((bg) => clamp(planePercentile(bg, 92), 222, 248));
-  const W = raw.width, H = raw.height;
-  const out = new Uint8ClampedArray(raw.data);
+  const targets = ratios.map((ratio) => {
+    const hist = new Float64Array(201);
+    let counted = 0;
+    for (let i = 0; i < n; i++) {
+      if (mask[i] || denCoarse[i] < 0.3) continue;
+      hist[clamp(Math.round((ratio[i] - 0.5) * 200), 0, 200)]++;
+      counted++;
+    }
+    let acc = 0, median = 1;
+    for (let v = 0; v < hist.length; v++) {
+      acc += hist[v];
+      if (counted && acc >= counted / 2) { median = 0.5 + v / 200; break; }
+    }
+    return clamp(targetLum * median, 232, 252);
+  });
+
+  /* Residual iterations: correct, re-measure the paper background,
+     correct again. Each pass captures most of the remaining crease
+     dip that the smoothing kernel attenuated, so four passes flatten
+     narrow crease bands without chasing paper texture. */
+  const corr = new Float32Array(gray);
+  const gainLum = new Float32Array(n).fill(1);
+  for (let pass = 0; pass < 4; pass++) {
+    const bg = pass === 0 ? bgLum0 : maskedBg(corr, targetLum);
+    for (let i = 0; i < n; i++) {
+      const g = clamp(targetLum / Math.max(20, bg[i]), 0.55, 2.6);
+      corr[i] *= g;
+      gainLum[i] = clamp(gainLum[i] * g, 0.4, 3.4);
+    }
+  }
+  const gainPlanes = [0, 1, 2].map((c) => {
+    const g = new Float32Array(n);
+    const ratio = ratios[c], t = targets[c];
+    for (let i = 0; i < n; i++) {
+      const full = gainLum[i] * (t / targetLum) / ratio[i];
+      g[i] = 1 + (full - 1) * s;
+    }
+    return g;
+  });
+
+  /* Tone LUT: whiten near-paper (compresses any residual shading),
+     deepen ink slightly, leave mid-tones and faint strokes alone. */
+  const lut = new Uint8ClampedArray(256);
+  const knee = 200;
+  for (let v = 0; v < 256; v++) {
+    let out = v;
+    if (v > knee) {
+      const t = (v - knee) / (255 - knee);
+      const smooth = t * t * (3 - 2 * t);
+      out = 255 - (255 - v) * (1 - 0.35 * s * smooth);
+    } else if (v < 150) {
+      out = v * (1 - 0.24 * s * (1 - v / 150));
+    }
+    lut[v] = out;
+  }
+
+  const W = raw.width, H = raw.height, data = raw.data;
+  const out = new Uint8ClampedArray(data.length);
   const xIdx = new Int32Array(W);
   const xFrac = new Float32Array(W);
-  for (let x = 0;x < W; x++) {
+  for (let x = 0; x < W; x++) {
     const gx = W > 1 ? x / (W - 1) * (w - 1) : 0;
     xIdx[x] = Math.min(w - 2, Math.floor(gx));
     xFrac[x] = gx - xIdx[x];
   }
-  for (let y = 0;y < H; y++) {
+  const gainRow = [new Float32Array(W), new Float32Array(W), new Float32Array(W)];
+  const bgRow = new Float32Array(W);
+  for (let y = 0; y < H; y++) {
     const gy = H > 1 ? y / (H - 1) * (h - 1) : 0;
-    const y0 = Math.min(h - 2, Math.floor(gy));
-    const fy = gy - y0;
-    for (let x = 0;x < W; x++) {
-      const x0 = xIdx[x], fx = xFrac[x];
-      const bg = [0, 0, 0];
-      for (let c = 0;c < 3; c++) {
-        const plane = bgPlanes[c];
-        const top = plane[y0 * w + x0] * (1 - fx) + plane[y0 * w + x0 + 1] * fx;
-        const bot = plane[(y0 + 1) * w + x0] * (1 - fx) + plane[(y0 + 1) * w + x0 + 1] * fx;
-        bg[c] = top * (1 - fy) + bot * fy;
+    const y0 = Math.min(h - 2, Math.floor(gy)), fy = gy - y0, ify = 1 - fy;
+    const rowA = y0 * w, rowB = (y0 + 1) * w;
+    for (let c = 0; c < 3; c++) {
+      const plane = gainPlanes[c], grow = gainRow[c];
+      for (let x = 0; x < W; x++) {
+        const x0 = xIdx[x], fx = xFrac[x], ifx = 1 - fx;
+        grow[x] = (plane[rowA + x0] * ifx + plane[rowA + x0 + 1] * fx) * ify
+          + (plane[rowB + x0] * ifx + plane[rowB + x0 + 1] * fx) * fy;
       }
-      const i = (y * W + x) * 4;
-      const lumBg = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2];
-      const lumIn = 0.299 * raw.data[i] + 0.587 * raw.data[i + 1] + 0.114 * raw.data[i + 2];
-      /* Washed-out strokes in a highlight sit only a little below a
-         bright background, unlike normal dark text; darken those
-         extra so glare text reads again. */
-      let glareBoost = 1;
-      const dev = (lumBg - lumIn) / Math.max(1, lumBg);
-      if (lumBg > 225 && dev > 0.05 && dev < 0.55) {
-        glareBoost = 1 + s * 0.9 *
-          Math.min(1, (lumBg - 225) / 18) *
-          Math.pow(Math.sin(Math.PI * clamp((dev - 0.05) / 0.5, 0, 1)), 0.7);
+    }
+    for (let x = 0; x < W; x++) {
+      const x0 = xIdx[x], fx = xFrac[x], ifx = 1 - fx;
+      bgRow[x] = (bgLum0[rowA + x0] * ifx + bgLum0[rowA + x0 + 1] * fx) * ify
+        + (bgLum0[rowB + x0] * ifx + bgLum0[rowB + x0 + 1] * fx) * fy;
+    }
+    const gr = gainRow[0], gg = gainRow[1], gb = gainRow[2];
+    let i = y * W * 4;
+    for (let x = 0; x < W; x++, i += 4) {
+      const rIn = data[i], gIn = data[i + 1], bIn = data[i + 2];
+      let r = rIn * gr[x], g = gIn * gg[x], b = bIn * gb[x];
+      /* Washed-out strokes inside a highlight sit only a little below
+         a bright background; darken those extra so glare text reads. */
+      const lumBg = bgRow[x];
+      if (lumBg > 222) {
+        const lumIn = 0.299 * rIn + 0.587 * gIn + 0.114 * bIn;
+        const dev = (lumBg - lumIn) / lumBg;
+        if (dev > 0.045 && dev < 0.55) {
+          const boost = 1 + s * 1.05 *
+            Math.min(1, (lumBg - 222) / 20) *
+            Math.pow(Math.sin(Math.PI * clamp((dev - 0.045) / 0.505, 0, 1)), 0.7);
+          r = 255 - (255 - r) * boost;
+          g = 255 - (255 - g) * boost;
+          b = 255 - (255 - b) * boost;
+        }
       }
-      for (let c = 0;c < 3; c++) {
-        const gain = clamp(targets[c] / Math.max(24, bg[c]), 0.7, 2.05);
-        let v = raw.data[i + c] * (1 + (gain - 1) * s);
-        if (glareBoost > 1)
-          v = 255 - (255 - v) * glareBoost;
-        out[i + c] = v;
-      }
+      out[i] = lut[r <= 0 ? 0 : r >= 255 ? 255 : (r + 0.5) | 0];
+      out[i + 1] = lut[g <= 0 ? 0 : g >= 255 ? 255 : (g + 0.5) | 0];
+      out[i + 2] = lut[b <= 0 ? 0 : b >= 255 ? 255 : (b + 0.5) | 0];
       out[i + 3] = 255;
     }
   }
@@ -3604,15 +3853,48 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
         }
 
         function processPage(page) {
-          var warped = Scanner.warpPerspective(page.srcRaw, page.corners);
-          var rotated = rotateRaw(warped, page.rotation);
+          /* Stage cache: Enhance sliders (filter, brightness, contrast,
+             glare strength) must not re-warp and re-flatten the page on
+             every tick. Only the latest page's stages are kept, so a
+             long document does not hold a second copy of every page.
+             Downstream stages never mutate these raws (enhance copies,
+             evenIllumination writes a fresh buffer). */
           var flat = ensureFlatten(page);
-          var flattened = flat.enabled
-            ? Scanner.warpFlatten(rotated, flat.points, flat.cols, flat.rows, flat.strength)
-            : rotated;
-          var evened = page.deglareOn
-            ? Scanner.evenIllumination(flattened, page.deglareStrength)
-            : flattened;
+          var baseKey = page.corners.map(function (c) {
+            return c.x.toFixed(4) + "," + c.y.toFixed(4);
+          }).join("|") + "/" + page.rotation + "/" + (flat.enabled
+            ? flat.cols + "x" + flat.rows + "@" + flat.strength + ":" +
+              flat.points.map(function (pt) {
+                return pt.x.toFixed(4) + "," + pt.y.toFixed(4);
+              }).join("|")
+            : "off");
+          if (!page._procBase || page._procBase.key !== baseKey ||
+              page._procBase.src !== page.srcRaw) {
+            pages.forEach(function (other) {
+              if (other !== page) { other._procBase = null; other._procEven = null; }
+            });
+            var warped = Scanner.warpPerspective(page.srcRaw, page.corners);
+            var rotated = rotateRaw(warped, page.rotation);
+            page._procBase = {
+              key: baseKey,
+              src: page.srcRaw,
+              raw: flat.enabled
+                ? Scanner.warpFlatten(rotated, flat.points, flat.cols, flat.rows, flat.strength)
+                : rotated
+            };
+            page._procEven = null;
+          }
+          var flattened = page._procBase.raw;
+          var evened = flattened;
+          if (page.deglareOn) {
+            if (!page._procEven || page._procEven.key !== page.deglareStrength) {
+              page._procEven = {
+                key: page.deglareStrength,
+                raw: Scanner.evenIllumination(flattened, page.deglareStrength)
+              };
+            }
+            evened = page._procEven.raw;
+          }
           var enhanced = Scanner.enhance(evened, page.filter, page.brightness, page.contrast);
           var canvas = Scanner.rawToCanvas(enhanced);
           drawPageEdits(canvas, page);
