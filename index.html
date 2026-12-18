@@ -613,6 +613,27 @@
         opacity: 0; overflow: hidden; clip: rect(0 0 0 0);
         white-space: nowrap; pointer-events: none;
       }
+      /* Camera buttons: a real capture="environment" file input covers
+         the whole button, so the tap itself opens the device camera.
+         A synthetic .click() on a hidden input, or an accept list with
+         extra extensions, makes some phones show the file picker or
+         gallery instead. Choose/Upload buttons stay gallery pickers. */
+      .camera-wrap { position: relative; display: block; }
+      .camera-wrap > button { width: 100%; height: 100%; }
+      .camera-cover {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        margin: 0; padding: 0; opacity: 0; cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .camera-cover:focus-visible { outline: none; }
+      .camera-wrap:focus-within {
+        outline: 2px solid var(--accent); outline-offset: 2px;
+        border-radius: var(--radius, 1rem);
+      }
+      .camera-wrap:active > .btn { transform: scale(0.99); }
+      .panel-actions .camera-wrap { flex: 1 1 9rem; display: flex; }
+      .thumb-add .camera-wrap { flex: 1 1 0; display: flex; min-height: 2.25rem; }
+      .page-bar .camera-wrap { grid-area: add; display: flex; }
       .coarse-only { display: none; }
 
       /* home */
@@ -1184,10 +1205,489 @@
         .preview-box img { width: 100%; box-shadow: none; }
         .crop-stage { width: 100%; }
       }
+    
+      /* ================================================================
+         Scanning-flow UI polish
+         One hierarchy everywhere: a single filled primary action per
+         screen, quiet secondaries, 48px touch targets, a step header
+         with progress, status banners instead of loose hint text, a
+         batch tray whose Done button takes over once pages exist, and
+         a filmstrip page strip. Colours stay on the palette variables
+         so light and dark both follow the system.
+         ================================================================ */
+      :root {
+        --radius: 1rem;
+        --radius-lg: 1.5rem;
+        --tap: 3rem;
+      }
+      button { -webkit-tap-highlight-color: transparent; }
+      .btn, .tool-btn, .small-btn, .chip-btn, .preset-btn,
+      .filter-row button, .seg button { min-height: var(--tap); }
+      .btn:active, .tool-btn:active, .small-btn:active,
+      .filter-row button:active, .preset-btn:active { transform: scale(0.985); }
+      @media (prefers-reduced-motion: reduce) {
+        .btn:active, .tool-btn:active, .small-btn:active,
+        .filter-row button:active, .preset-btn:active { transform: none; }
+      }
+
+      /* ---------------------------------------------------------- home */
+      .hero { text-align: left; position: relative; z-index: 1; padding-inline: 0.125rem; }
+      .scanline { z-index: 0; opacity: 0.22; }
+      .bracket.tl { left: 0.625rem; top: 0.625rem; }
+      .bracket.tr { right: 0.625rem; top: 0.625rem; }
+      .bracket.bl { left: 0.625rem; bottom: 0.625rem; }
+      .bracket.br { right: 0.625rem; bottom: 0.625rem; }
+      .brand { margin-bottom: 0.625rem; }
+      .hero h1 { letter-spacing: -0.02em; }
+      .hero p.lede { max-width: 30rem; }
+      .flow-strip {
+        list-style: none; margin: 1rem 0 0; padding: 0;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.375rem;
+        font-size: 0.8125rem; font-weight: 600; color: var(--dim);
+      }
+      .flow-strip li {
+        display: inline-flex; align-items: center; gap: 0.375rem;
+        background: var(--surface-2); border: 1px solid var(--border);
+        border-radius: 999px; padding: 0.25rem 0.625rem; line-height: 1.4;
+      }
+      .flow-strip li:not(:last-child)::after {
+        content: "›"; margin-left: 0.375rem; color: var(--accent); font-weight: 700;
+      }
+      .flow-strip li:first-child { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+      .hero-actions { margin-top: 1.25rem; gap: 0.625rem; }
+      .hero-actions .btn { width: 100%; }
+      .action-main {
+        justify-content: flex-start; text-align: left; gap: 0.875rem;
+        padding: 0.875rem 1rem; min-height: 4.25rem; border-radius: var(--radius);
+      }
+      .action-main svg { flex-shrink: 0; }
+      .btn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+      .btn-text strong { font-size: 1rem; font-weight: 700; line-height: 1.25; }
+      .btn-text small { font-size: 0.8125rem; font-weight: 500; line-height: 1.35; opacity: 0.78; }
+      .btn-arrow { font-size: 1.25rem; font-weight: 700; flex-shrink: 0; }
+      .btn-badge {
+        flex-shrink: 0; font-size: 0.6875rem; font-weight: 700;
+        letter-spacing: 0.06em; text-transform: uppercase;
+        color: var(--accent); background: var(--accent-dim);
+        border-radius: 999px; padding: 0.25rem 0.5rem;
+      }
+      .hero-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+      .action-tile {
+        justify-content: flex-start; text-align: left; gap: 0.625rem;
+        padding: 0.75rem 0.875rem; min-height: 3.75rem; border-radius: var(--radius);
+      }
+      .action-tile .btn-text strong { font-size: 0.9375rem; }
+      @media (max-width: 639px) {
+        .action-tile { flex-direction: column; align-items: flex-start; gap: 0.4375rem; }
+      }
+      .hero .hint { margin-top: 0.875rem; }
+      .sample-btn { padding-left: 0; }
+      @media (min-width: 640px) {
+        .hero-actions { flex-direction: column; flex-wrap: nowrap; }
+        .hero-actions .btn { flex: none; white-space: normal; }
+      }
+      @media (max-width: 380px) {
+        .hero-actions-row { grid-template-columns: 1fr; }
+        .flow-strip { font-size: 0.75rem; }
+      }
+      .draft { border-radius: var(--radius-lg); }
+      .steps li, .tips { border-radius: var(--radius); }
+      .steps .num { width: 1.75rem; height: 1.75rem; }
+
+      /* -------------------------------------------------- editor shell */
+      .editor-head { padding-top: 0.875rem; }
+      .title-input { font-size: 1.0625rem; }
+      .export-btn {
+        min-height: var(--tap); border-radius: 0.875rem;
+        padding: 0.625rem 1.125rem; font-weight: 700; white-space: nowrap;
+        box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
+      }
+      .mode-tabs {
+        position: sticky; top: calc(0.5rem + var(--safe-top)); z-index: 30;
+        max-width: 36rem; gap: 0.375rem; padding: 0.375rem;
+        border-radius: 1.125rem;
+        background: color-mix(in srgb, var(--surface) 88%, transparent);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 10px 28px var(--shadow);
+      }
+      .mode-tabs button {
+        display: flex; align-items: center; justify-content: center; gap: 0.4375rem;
+        min-height: var(--tap); border-radius: 0.875rem; font-size: 0.875rem;
+      }
+      .tab-num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.375rem; height: 1.375rem; border-radius: 999px; flex-shrink: 0;
+        font-size: 0.75rem; font-weight: 700;
+        background: var(--surface-2); color: var(--dim);
+        border: 1px solid var(--border);
+      }
+      .mode-tabs button[aria-pressed="true"] .tab-num {
+        background: color-mix(in srgb, var(--on-accent) 18%, transparent);
+        color: var(--on-accent); border-color: transparent;
+      }
+      .mode-tabs button[data-state="done"] { color: var(--text); }
+      .mode-tabs button[data-state="done"] .tab-num {
+        background: var(--accent-dim); color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      }
+      @media (max-width: 380px) {
+        .mode-tabs button { gap: 0.25rem; font-size: 0.8125rem; }
+        .tab-num { width: 1.125rem; height: 1.125rem; font-size: 0.6875rem; }
+      }
+      .step-head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 1rem; width: 100%; max-width: 36rem; margin: 1rem auto 0;
+      }
+      .step-head-text { min-width: 0; }
+      .step-head h2 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; line-height: 1.25; }
+      .step-head p { margin: 0.25rem 0 0; font-size: 0.875rem; line-height: 1.5; color: var(--dim); }
+      .step-pill {
+        flex-shrink: 0; margin-top: 0.125rem;
+        font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums;
+        color: var(--accent); background: var(--accent-dim);
+        border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+        border-radius: 999px; padding: 0.3125rem 0.75rem; white-space: nowrap;
+      }
+      .step-progress {
+        width: 100%; max-width: 36rem; height: 0.25rem; margin: 0.75rem auto 0;
+        background: var(--surface-2); border-radius: 999px; overflow: hidden;
+      }
+      .step-progress span {
+        display: block; height: 100%; width: 25%;
+        background: var(--accent); border-radius: 999px;
+        transition: width 0.3s ease;
+      }
+      @media (prefers-reduced-motion: reduce) { .step-progress span { transition: none; } }
+      .stage { padding-top: 1.125rem; }
+
+      /* pane entrance: a short settle, never a slide show */
+      @keyframes pane-in {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: none; }
+      }
+      .editor[data-mode="crop"] .crop-stage,
+      .editor[data-mode="flatten"] .flatten-layout,
+      .editor[data-mode="enhance"] .preview-box,
+      .editor[data-mode="edit"] #edit-pane { animation: pane-in 0.25s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .editor[data-mode="crop"] .crop-stage,
+        .editor[data-mode="flatten"] .flatten-layout,
+        .editor[data-mode="enhance"] .preview-box,
+        .editor[data-mode="edit"] #edit-pane { animation: none; }
+      }
+
+      /* status banners + action hierarchy */
+      .status-banner {
+        display: flex; align-items: flex-start; gap: 0.5rem; text-align: left;
+        width: 100%; max-width: 28rem; margin-top: 0.875rem;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 0.75rem 0.875rem;
+        font-size: 0.875rem;
+      }
+      .status-banner::before {
+        content: "✓"; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.25rem; height: 1.25rem; border-radius: 999px;
+        background: var(--accent-dim); color: var(--accent);
+        font-size: 0.75rem; font-weight: 800; line-height: 1;
+      }
+      .status-banner.is-missed::before {
+        content: "!"; background: color-mix(in srgb, var(--amber) 18%, transparent);
+        color: var(--amber);
+      }
+      .status-banner.is-missed {
+        border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+      }
+      #flatten-hint { max-width: 34rem; }
+      .stage-actions.action-stack {
+        display: flex; flex-direction: column; gap: 0.625rem;
+        width: 100%; max-width: 28rem; margin-top: 0.875rem;
+      }
+      .action-row { display: flex; flex-wrap: wrap; gap: 0.5rem; width: 100%; }
+      .action-row .tool-btn { flex: 1 1 7.5rem; }
+      .btn-next {
+        width: 100%; min-height: 3.5rem; border-radius: var(--radius);
+        font-size: 1rem; font-weight: 700;
+        box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 32%, transparent);
+      }
+      .btn-secondary-wide { width: 100%; }
+      .tool-btn { border: 1px solid var(--border); border-radius: 0.875rem; }
+      .tool-btn-accent { border-color: transparent; }
+      @media (min-width: 640px) {
+        .stage-actions.action-stack { width: 100%; max-width: 28rem; }
+        .stage-actions .tool-btn { white-space: normal; }
+      }
+
+      /* -------------------------------------------------------- crop */
+      .crop-stage > img { border-radius: 0.625rem; }
+      .corner-dot { width: 1.375rem; height: 1.375rem; }
+
+      /* ----------------------------------------------------- flatten */
+      .flatten-layout { max-width: 44rem; }
+      .flatten-main figcaption, .flatten-preview figcaption {
+        text-transform: none; letter-spacing: 0; font-size: 0.8125rem;
+        margin-bottom: 0.5rem;
+      }
+      .flatten-preview img { border-radius: 0.625rem; }
+      .flatten-presets { max-width: 36rem; gap: 0.5rem; }
+      .preset-btn { border: 1px solid var(--border); padding: 0.5rem 0.875rem; }
+      .preset-btn[aria-pressed="true"] { border-color: transparent; }
+      .flatten-controls {
+        max-width: 36rem; background: var(--surface);
+        border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 0.75rem 0.875rem;
+      }
+      .flatten-note { max-width: 34rem; }
+
+      /* ----------------------------------------------------- enhance */
+      .preview-box img { border-radius: 0.625rem; }
+      .filter-row { max-width: 32rem; gap: 0.4375rem; }
+      .filter-row button { border: 1px solid var(--border); font-size: 0.875rem; }
+      .filter-row button[aria-pressed="true"] { border-color: transparent; }
+      .enhance-panel {
+        width: 100%; max-width: 32rem; margin-top: 0.875rem;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 0.875rem;
+      }
+      .enhance-panel .sliders { margin-top: 0; max-width: none; }
+      .enhance-panel .glare-box {
+        margin-top: 0.875rem; max-width: none; padding: 0;
+        background: none; border: none; border-radius: 0;
+      }
+      .glare-toggle { min-height: 3.25rem; border-radius: 0.875rem; padding: 0.75rem 0.875rem; }
+      .glare-state {
+        background: var(--surface-2); border: 1px solid var(--border);
+        border-radius: 999px; padding: 0.1875rem 0.625rem;
+      }
+      .glare-toggle[aria-pressed="true"] .glare-state {
+        background: var(--accent); color: var(--on-accent); border-color: transparent;
+      }
+      .preview-box .processing {
+        display: flex; align-items: center; justify-content: center; gap: 0.625rem;
+        width: min(20rem, 85%); aspect-ratio: 3 / 4; margin: 0;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 0.625rem; font-weight: 600;
+      }
+      .preview-box .processing::before {
+        content: ""; width: 1.125rem; height: 1.125rem; flex-shrink: 0;
+        border-radius: 999px; border: 2.5px solid var(--surface-2);
+        border-top-color: var(--accent); animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .preview-box .processing::before { animation-duration: 2.4s; }
+      }
+
+      /* -------------------------------------------------------- edit */
+      #edit-hint {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 0.75rem 0.875rem; text-align: left;
+      }
+      .tool-tile { border-radius: var(--radius); min-height: 6rem; }
+      .tool-panel { border-radius: var(--radius); }
+      .edit-undo-row .small-btn { min-height: 2.75rem; }
+
+      /* --------------------------------------------- page strip foot */
+      .editor-foot {
+        margin-top: 1.25rem; margin-bottom: 1rem;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius-lg); padding: 0.875rem;
+      }
+      .page-bar { padding-bottom: 0.75rem; row-gap: 0.625rem; }
+      .page-nav { gap: 0.5rem; }
+      .page-nav .small-btn {
+        width: 2.75rem; min-height: 2.75rem; padding: 0;
+        font-size: 1.125rem; border: 1px solid var(--border); border-radius: 999px;
+      }
+      .page-count { font-weight: 700; min-width: 6.5rem; text-align: center; }
+      .page-ops { gap: 0.4375rem; }
+      .page-ops .small-btn { border: 1px solid var(--border); border-radius: 0.75rem; }
+      .add-pages-btn {
+        background: var(--accent-dim); color: var(--accent); font-weight: 700;
+        border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
+      }
+      .thumbs {
+        flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        gap: 0.625rem; padding: 0.25rem 0.125rem 0.5rem;
+        scroll-snap-type: x proximity; scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+      }
+      .thumb { scroll-snap-align: start; border-radius: 0.625rem; }
+      .thumb img { width: 4.25rem; height: 5.3125rem; }
+      .thumb[aria-pressed="true"] {
+        box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--accent);
+      }
+      .thumb .thumb-num { font-size: 0.75rem; padding: 0.0625rem 0.4375rem; border-radius: 0.375rem; }
+      .thumb .thumb-warn {
+        width: auto; height: auto; border-radius: 999px;
+        background: var(--amber); color: #1a1200;
+        font-size: 0; padding: 0.3125rem;
+      }
+      .thumb-add { height: 5.3125rem; width: 5.25rem; }
+      .thumb-add button {
+        width: 100%; flex-direction: column; gap: 0.125rem;
+        border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+        border-radius: 0.625rem; font-size: 0.75rem; font-weight: 700;
+        background: var(--accent-dim);
+      }
+      @media (min-width: 640px) {
+        .thumb img { width: 4.75rem; height: 5.9375rem; }
+        .thumb-add { height: 5.9375rem; width: 5.75rem; }
+        .thumb-add button { width: 100%; }
+      }
+      @media (min-width: 1024px) {
+        .thumb img { width: 5.25rem; height: 6.5625rem; }
+        .thumb-add { height: 6.5625rem; }
+        .thumb-add button { width: 100%; }
+      }
+
+      /* -------------------------------------------------- batch tray */
+      .batch-tray {
+        border-radius: 1.5rem 1.5rem 0 0;
+        padding-top: 0.625rem;
+        max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+      }
+      .batch-handle {
+        display: block; width: 2.75rem; height: 0.3125rem;
+        margin: 0 auto 0.75rem; border-radius: 999px; background: var(--border);
+      }
+      .batch-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+      }
+      .batch-head-text { min-width: 0; }
+      .batch-title { font-size: 1.125rem; letter-spacing: -0.01em; }
+      .batch-sub { font-size: 0.875rem; line-height: 1.5; margin-top: 0.25rem; }
+      .batch-count-pill {
+        flex-shrink: 0; font-size: 0.8125rem; font-weight: 700;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+        color: var(--accent); background: var(--accent-dim);
+        border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+        border-radius: 999px; padding: 0.3125rem 0.75rem;
+      }
+      .batch-empty {
+        margin-top: 0.875rem; display: flex; align-items: center; gap: 0.875rem;
+        border: 1.5px dashed var(--border); border-radius: var(--radius);
+        padding: 1rem; color: var(--dim);
+      }
+      .batch-empty svg { color: var(--accent); flex-shrink: 0; }
+      .batch-empty p { margin: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+      .batch-empty strong { color: var(--text); font-size: 0.9375rem; }
+      .batch-empty span { font-size: 0.8125rem; line-height: 1.45; }
+      .batch-thumbs {
+        flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        gap: 0.75rem; max-height: none;
+        padding: 0.625rem 0.375rem 0.625rem 0.125rem;
+        scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+      }
+      .batch-thumb img { width: 4rem; height: 5rem; border-radius: 0.5rem; }
+      .batch-thumb .thumb-num { font-size: 0.75rem; }
+      .batch-warn-label {
+        position: absolute; left: 0.25rem; top: 0.25rem;
+        background: var(--amber); color: #1a1200;
+        font-size: 0.625rem; font-weight: 800; line-height: 1.5;
+        padding: 0 0.375rem; border-radius: 999px;
+      }
+      .batch-thumb .thumb-warn { display: none; }
+      .batch-remove {
+        right: -0.5rem; top: -0.5rem; width: 1.875rem; height: 1.875rem;
+        font-size: 1rem; box-shadow: 0 4px 12px var(--shadow);
+      }
+      .batch-actions { display: flex; flex-direction: column; gap: 0.625rem; }
+      .batch-actions .btn { min-height: 3.5rem; border-radius: var(--radius); font-weight: 700; }
+      .batch-actions-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 0.625rem; }
+      .batch-actions-row .btn { min-width: 0; }
+      .btn-done { border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+      .btn-done.btn-accent {
+        border-color: transparent;
+        box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 32%, transparent);
+      }
+      .batch-cancel { min-height: 2.75rem; }
+      body.batch-open { padding-bottom: 22rem; }
+      body.batch-open .toast {
+        bottom: calc(21.5rem + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (max-width: 380px) {
+        .batch-actions-row { grid-template-columns: 1fr; }
+        .batch-head { gap: 0.625rem; }
+      }
+
+      /* ---------------------------------------------- busy / toast */
+      .busy-card { border-radius: var(--radius); gap: 0.875rem; padding: 1.125rem 1.375rem; }
+      .spinner {
+        width: 1.5rem; height: 1.5rem; flex-shrink: 0; border-radius: 999px;
+        border: 3px solid var(--surface-2); border-top-color: var(--accent);
+        animation: spin 0.8s linear infinite;
+      }
+      @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+      .toast p {
+        display: flex; align-items: center; gap: 0.5rem; text-align: left;
+        border-radius: var(--radius); padding: 0.75rem 1rem; font-weight: 600;
+      }
+      .toast p::before {
+        content: "✓"; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.25rem; height: 1.25rem; border-radius: 999px;
+        background: var(--accent); color: var(--on-accent);
+        font-size: 0.75rem; font-weight: 800;
+      }
+
+      /* ------------------------------------------------------- modal */
+      .modal { border-radius: 1.5rem 1.5rem 0 0; }
+      @media (min-width: 640px) { .modal { border-radius: 1.5rem; } }
+      .modal-actions .btn { min-height: 3.5rem; border-radius: var(--radius); font-weight: 700; }
+
+      /* landscape short screens: keep the shell compact, unstick tabs
+         inside the side-rail grid so nothing overlaps */
+      @media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
+        .mode-tabs { position: static; }
+        /* the side-rail grid has no row for the step header */
+        .step-head, .step-progress { display: none; }
+        .editor-foot { margin-top: 0; }
+        .thumbs { display: flex; }
+        .thumb img { width: 4.25rem; height: 5.3125rem; }
+        .thumb-add { flex-direction: column; height: 5.3125rem; }
+      }
+
+      .step-progress { background: color-mix(in srgb, var(--border) 75%, transparent); }
+      .action-row {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr));
+      }
+      .action-row .tool-btn {
+        flex-direction: column; gap: 0.25rem; padding: 0.625rem 0.375rem;
+        font-size: 0.8125rem; line-height: 1.3; min-height: 3.25rem;
+      }
+      .action-row .tool-btn:only-child { grid-column: 1 / -1; }
+      .glare-label { display: flex; flex-direction: column; gap: 0.0625rem; }
+      .glare-label small { font-size: 0.8125rem; font-weight: 600; color: var(--dim); }
+      .glare-toggle[aria-pressed="true"] .glare-label small { color: var(--accent); }
+      .page-bar {
+        display: grid; grid-template-columns: auto auto;
+        grid-template-areas: "nav add" "ops ops";
+        justify-content: space-between; align-items: center;
+      }
+      .page-nav { grid-area: nav; }
+      .add-pages-btn { grid-area: add; min-height: 2.75rem; border-radius: 0.75rem; padding-inline: 0.875rem; }
+      .page-ops { grid-area: ops; justify-content: flex-start; }
+      .page-ops .small-btn { min-height: 2.5rem; }
+      @media (max-width: 380px) {
+        .page-bar { flex-direction: initial; align-items: center; }
+        .page-ops { width: auto; }
+        .page-ops .small-btn { flex: none; }
+        .page-count { min-width: 5.5rem; }
+      }
+      @media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
+        .page-bar { grid-template-columns: 1fr; grid-template-areas: "nav" "add" "ops"; }
+        .add-pages-btn { width: 100%; }
+      }
+
+      @media print {
+        .step-head, .step-progress, .flow-strip, .batch-tray,
+        .status-banner, .editor-foot { display: none !important; }
+        .mode-tabs { position: static; box-shadow: none; }
+      }
     </style>
   </head>
   <body>
-    <input id="camera-input" type="file" accept="image/*,.heic,.heif" capture="environment" class="file-input" tabindex="-1" aria-hidden="true" />
     <input id="gallery-input" type="file" accept="image/*,.heic,.heif,application/pdf,.pdf" multiple class="file-input" tabindex="-1" aria-hidden="true" />
     <input id="pdf-input" type="file" accept="application/pdf,.pdf" multiple class="file-input" tabindex="-1" aria-hidden="true" />
     <input id="stamp-input" type="file" accept="image/*,.heic,.heif" class="file-input" tabindex="-1" aria-hidden="true" />
@@ -1209,35 +1709,46 @@
           </p>
           <h1>Scan paper to PDF</h1>
           <p class="lede">
-            Photograph a page and the edges are found, straightened, flattened
-            if the page is curved, and cleaned up automatically — or upload a PDF you already have and edit it with
-            the same tools. Then export a PDF with no white border — the scan fills the whole page.
+            Photograph a page — the edges are found, straightened, flattened
+            and cleaned up for you. Or upload a PDF and edit it with the same
+            tools. The export fills the whole PDF page, with no white border.
           </p>
+          <ol class="flow-strip" aria-label="Scanning flow">
+            <li>Capture</li><li>Crop</li><li>Flatten</li>
+            <li>Enhance</li><li>Edit</li><li>Export</li>
+          </ol>
           <div class="hero-actions">
-            <button type="button" id="take-photo-btn" class="btn btn-accent">
-              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              Take a photo
-            </button>
-            <button type="button" id="batch-photo-btn" class="btn btn-surface">
-              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4.9-9 4.9-9-4.9L12 2Z"/><path d="m3 11.9 9 4.9 9-4.9"/><path d="m3 16.9 9 4.9 9-4.9"/></svg>
-              Scan all pages first
-            </button>
-            <button type="button" id="choose-photos-btn" class="btn btn-surface">
-              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-              Choose photos
-            </button>
-            <button type="button" id="upload-pdf-btn" class="btn btn-outline">
-              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
-              Upload PDF
-            </button>
+            <span class="camera-wrap">
+              <button type="button" id="take-photo-btn" class="btn btn-accent action-main">
+                <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span class="btn-text"><strong>Take a photo</strong><small>One page — straight to crop</small></span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </button>
+              <input id="take-photo-input" type="file" accept="image/*" capture="environment" class="camera-cover" tabindex="-1" aria-hidden="true" />
+            </span>
+            <span class="camera-wrap">
+              <button type="button" id="batch-photo-btn" class="btn btn-surface action-main">
+                <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4.9-9 4.9-9-4.9L12 2Z"/><path d="m3 11.9 9 4.9 9-4.9"/><path d="m3 16.9 9 4.9 9-4.9"/></svg>
+                <span class="btn-text"><strong>Scan all pages first</strong><small>Many pages — photograph now, edit after</small></span>
+                <span class="btn-badge">Batch</span>
+              </button>
+              <input id="batch-photo-input" type="file" accept="image/*" capture="environment" class="camera-cover" tabindex="-1" aria-hidden="true" />
+            </span>
+            <div class="hero-actions-row">
+              <button type="button" id="choose-photos-btn" class="btn btn-surface action-tile">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <span class="btn-text"><strong>Choose photos</strong><small>From your library</small></span>
+              </button>
+              <button type="button" id="upload-pdf-btn" class="btn btn-outline action-tile">
+                <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+                <span class="btn-text"><strong>Upload PDF</strong><small>Edit an existing file</small></span>
+              </button>
+            </div>
           </div>
           <p class="hint">
-            Scanning many pages? “Scan all pages first” lets you photograph
-            every page in a row, then crop and edit them all afterwards.
             Multiple photos become one multi-page PDF. An uploaded PDF opens
-            straight in Edit — mark up, sign, hide, compress, PIN-protect and more.
-            <span class="fine-only">You can also drop photos or a PDF here, or paste an image or PDF.</span>
-            <span class="coarse-only">Add one page at a time, or pick several from your photos.</span>
+            straight in Edit.
+            <span class="fine-only">You can also drop photos or a PDF here, or paste one in.</span>
           </p>
           <button type="button" id="sample-btn" class="sample-btn">No page handy? Try a sample page</button>
         </div>
@@ -1309,12 +1820,20 @@
         <button type="button" id="export-open-btn" class="export-btn">Export PDF</button>
       </header>
 
-      <div class="mode-tabs" role="group" aria-label="Editing step">
-        <button type="button" id="tab-crop" aria-pressed="true">1 · Crop</button>
-        <button type="button" id="tab-flatten" aria-pressed="false">2 · Flatten</button>
-        <button type="button" id="tab-enhance" aria-pressed="false">3 · Enhance</button>
-        <button type="button" id="tab-edit" aria-pressed="false">4 · Edit</button>
+      <nav class="mode-tabs" aria-label="Editing step">
+        <button type="button" id="tab-crop" aria-pressed="true"><span class="tab-num" aria-hidden="true">1</span><span class="tab-label">Crop</span></button>
+        <button type="button" id="tab-flatten" aria-pressed="false"><span class="tab-num" aria-hidden="true">2</span><span class="tab-label">Flatten</span></button>
+        <button type="button" id="tab-enhance" aria-pressed="false"><span class="tab-num" aria-hidden="true">3</span><span class="tab-label">Enhance</span></button>
+        <button type="button" id="tab-edit" aria-pressed="false"><span class="tab-num" aria-hidden="true">4</span><span class="tab-label">Edit</span></button>
+      </nav>
+      <div class="step-head">
+        <div class="step-head-text">
+          <h2 id="step-title">Crop the page</h2>
+          <p id="step-desc">Check the outline sits on the paper edges.</p>
+        </div>
+        <span id="step-page-pill" class="step-pill">Page 1 of 1</span>
       </div>
+      <div class="step-progress" aria-hidden="true"><span id="step-progress-bar"></span></div>
 
       <div class="stage">
         <div id="crop-pane" style="display:contents">
@@ -1325,8 +1844,9 @@
             </svg>
             <div id="magnifier" class="magnifier hidden" aria-hidden="true"></div>
           </div>
-          <p id="crop-hint" class="stage-hint"></p>
-          <div class="stage-actions">
+          <p id="crop-hint" class="stage-hint status-banner" aria-live="polite"></p>
+          <div class="stage-actions action-stack">
+            <div class="action-row">
             <button type="button" id="auto-detect-btn" class="tool-btn">
               <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
               Auto-detect edges
@@ -1336,7 +1856,8 @@
               <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
               Rotate
             </button>
-            <button type="button" id="looks-good-btn" class="tool-btn tool-btn-accent">Looks good →</button>
+            </div>
+            <button type="button" id="looks-good-btn" class="tool-btn tool-btn-accent btn-next">Looks good →</button>
           </div>
         </div>
 
@@ -1357,7 +1878,7 @@
               <img id="flatten-preview-img" alt="Flattened page preview" />
             </figure>
           </div>
-          <p id="flatten-hint" class="stage-hint" aria-live="polite"></p>
+          <p id="flatten-hint" class="stage-hint status-banner" aria-live="polite"></p>
           <div class="flatten-presets" role="group" aria-label="Flatten presets">
             <button type="button" id="flatten-auto-btn" class="tool-btn tool-btn-accent">
               <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c2.7-2 5.3-2 8 0s5.3 2 8 0"/><path d="M4 12h16"/><path d="M4 17c2.7 2 5.3 2 8 0s5.3-2 8 0"/></svg>
@@ -1376,10 +1897,10 @@
               <span class="val" id="flatten-strength-val">100%</span>
             </div>
           </div>
-          <p class="stage-hint flatten-note">Grid dewarp, not AI: Auto reads the bend from the text lines and works best with clear printed lines. The original photo is kept, so you can re-adjust or reset any time.</p>
-          <div class="stage-actions">
-            <button type="button" id="flatten-apply-all-btn" class="tool-btn hidden">Apply to all pages</button>
-            <button type="button" id="flatten-next-btn" class="tool-btn tool-btn-accent">Enhance →</button>
+          <p class="stage-hint flatten-note">Auto reads the bend from the text lines — best with clear printed lines. The original photo is kept, so you can re-adjust or reset any time.</p>
+          <div class="stage-actions action-stack">
+            <button type="button" id="flatten-apply-all-btn" class="tool-btn btn-secondary-wide hidden">Apply flatten to all pages</button>
+            <button type="button" id="flatten-next-btn" class="tool-btn tool-btn-accent btn-next">Enhance →</button>
           </div>
         </div>
         <div id="enhance-pane" class="hidden" style="display:contents">
@@ -1388,6 +1909,7 @@
             <p id="preview-processing" class="processing">Processing page…</p>
           </div>
           <div class="filter-row" role="group" aria-label="Enhancement filter" id="filter-row"></div>
+          <div class="enhance-panel">
           <div class="sliders">
             <div>
               <label for="brightness"><span>Brightness</span><span class="val" id="brightness-val">0</span></label>
@@ -1400,7 +1922,7 @@
           </div>
           <div class="glare-box">
             <button type="button" id="glare-toggle" class="glare-toggle" aria-pressed="false">
-              <span>Remove glare &amp; shadow <span lang="zh-Hant">消除高光/陰暗</span></span>
+              <span class="glare-label">Remove glare &amp; shadow<small lang="zh-Hant">消除高光/陰暗</small></span>
               <span id="glare-state" class="glare-state">Off</span>
             </button>
             <div id="glare-strength-row" class="glare-strength hidden">
@@ -1408,15 +1930,18 @@
               <input id="glare-strength" type="range" min="10" max="100" step="5" value="85" />
               <span class="val" id="glare-strength-val">85%</span>
             </div>
-            <p class="glare-note">Flattens the lighting across the page — crease shading, soft shadows and glare spots even out to clean white paper, while text and pen marks stay dark and coloured. Blown-out glare with no text left underneath can't be recovered.</p>
+            <p class="glare-note">Crease shading, soft shadows and glare even out to clean white paper; text and pen marks stay dark and coloured. Blown-out glare with no text underneath can't be recovered.</p>
           </div>
-          <div class="stage-actions">
+          </div>
+          <div class="stage-actions action-stack">
+            <div class="action-row">
             <button type="button" id="rotate-enhance-btn" class="tool-btn">
               <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
               Rotate
             </button>
             <button type="button" id="apply-all-btn" class="tool-btn hidden">Apply to all pages</button>
-            <button type="button" id="enhance-next-btn" class="tool-btn tool-btn-accent hidden">Next page →</button>
+            </div>
+            <button type="button" id="enhance-next-btn" class="tool-btn tool-btn-accent btn-next">Edit →</button>
           </div>
         </div>
         <div id="edit-pane" class="hidden">
@@ -1426,7 +1951,7 @@
               <canvas id="edit-overlay" aria-label="Page editing surface"></canvas>
             </div>
           </div>
-          <p id="edit-hint" class="stage-hint">Edit documents — pick a tool below. Edits are baked into the page before export.</p>
+          <p id="edit-hint" class="stage-hint">Pick a tool below — edits are baked into the page before export.</p>
           <div class="edit-undo-row">
             <span class="edit-count" id="edit-count"></span>
             <button type="button" id="edit-undo-btn" class="small-btn">Undo last edit</button>
@@ -1444,8 +1969,11 @@
             <p class="page-count" id="page-count">Page 1 of 1</p>
             <button type="button" id="next-page-btn" class="small-btn" aria-label="Next page">›</button>
           </div>
+          <span class="camera-wrap">
+            <button type="button" id="batch-add-btn" class="small-btn add-pages-btn">＋ Scan more pages</button>
+            <input id="batch-add-input" type="file" accept="image/*" capture="environment" class="camera-cover" tabindex="-1" aria-hidden="true" />
+          </span>
           <div class="page-ops">
-            <button type="button" id="batch-add-btn" class="small-btn">Scan all pages</button>
             <button type="button" id="move-earlier" class="small-btn" aria-label="Move page earlier">← Move</button>
             <button type="button" id="move-later" class="small-btn" aria-label="Move page later">Move →</button>
             <span id="remove-ops" style="display:contents">
@@ -1550,22 +2078,35 @@
     </div>
 
     <div id="batch-tray" class="batch-tray hidden" role="region" aria-label="Batch scanning">
-      <div>
-        <p class="batch-title" id="batch-title">Batch scan</p>
-        <p class="batch-sub">Photograph every page now — edges are found as you go, and you crop &amp; edit them all after.</p>
+      <span class="batch-handle" aria-hidden="true"></span>
+      <div class="batch-head">
+        <div class="batch-head-text">
+          <p class="batch-title" id="batch-title">Batch scan</p>
+          <p class="batch-sub" id="batch-sub">Photograph every page now — edges are found as you go, and you crop &amp; edit them all after.</p>
+        </div>
+        <span class="batch-count-pill" id="batch-count-pill">0 pages</span>
+      </div>
+      <div class="batch-empty" id="batch-empty">
+        <svg class="icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+        <p><strong>No pages yet</strong><span>Take the first photo, keep going page by page, then edit them all at the end.</span></p>
       </div>
       <div class="batch-thumbs" id="batch-thumbs" aria-label="Pages captured so far"></div>
       <div class="batch-actions">
-        <button type="button" id="batch-next-btn" class="btn btn-accent">Take next photo</button>
-        <button type="button" id="batch-choose-btn" class="btn btn-surface">Choose photos</button>
-        <button type="button" id="batch-done-btn" class="btn btn-surface btn-done" disabled>Done — edit pages</button>
+        <span class="camera-wrap">
+          <button type="button" id="batch-next-btn" class="btn btn-accent">Take first photo</button>
+          <input id="batch-next-input" type="file" accept="image/*" capture="environment" class="camera-cover" tabindex="-1" aria-hidden="true" />
+        </span>
+        <div class="batch-actions-row">
+          <button type="button" id="batch-choose-btn" class="btn btn-surface">Choose photos</button>
+          <button type="button" id="batch-done-btn" class="btn btn-surface btn-done" disabled>Done — edit pages</button>
+        </div>
         <button type="button" id="batch-cancel-btn" class="batch-cancel">Cancel batch</button>
       </div>
     </div>
 
     <div id="busy" class="busy-backdrop hidden">
       <div class="busy-card">
-        <svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+        <span class="spinner" aria-hidden="true"></span>
         <p id="busy-text" role="status">Working…</p>
       </div>
     </div>
@@ -4049,11 +4590,40 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
            document and opens Crop on the first new page; from there
            Next page walks through every crop, then Flatten, Enhance, then
            Edit — or tap any thumbnail to jump straight to a page. */
+        /* The Scan-all / Scan-more buttons are covered by a real camera
+           input, so the tap opens the camera itself; this only arms
+           batch mode first (the input's click fires before the camera
+           opens). Cancelling the camera leaves the empty tray, as
+           before. */
         function startBatch() {
           batchMode = true;
           pendingBatch = [];
           renderBatchTray();
-          $("camera-input").click();
+        }
+
+        /* Every "take a photo" button is covered by a real file input
+           with capture="environment" and a plain image/* accept, so the
+           tap itself opens the device camera — never the gallery. The
+           Choose/Upload buttons keep using the gallery inputs below. */
+        function makeCameraInput() {
+          var input = document.createElement("input");
+          input.type = "file";
+          input.accept = "image/*";
+          input.setAttribute("capture", "environment");
+          input.className = "camera-cover";
+          input.tabIndex = -1;
+          input.setAttribute("aria-hidden", "true");
+          wireCameraInput(input);
+          return input;
+        }
+        function wireCameraInput(input) {
+          input.addEventListener("cancel", function () { returnToEdit = false; });
+          input.addEventListener("change", function () {
+            if (input.files && input.files.length) {
+              addFiles(input.files, { batch: batchMode });
+            }
+            input.value = "";
+          });
         }
         function renderBatchTray() {
           var tray = $("batch-tray");
@@ -4061,14 +4631,25 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
           document.body.classList.toggle("batch-open", batchMode);
           if (!batchMode) return;
           var n = pendingBatch.length;
-          $("batch-title").textContent = n
-            ? "Batch scan — " + n + " page" + (n === 1 ? "" : "s") + " captured"
-            : "Batch scan — no pages yet";
-          $("batch-next-btn").textContent = n ? "Take next photo" : "Take first photo";
+          $("batch-title").textContent = "Batch scan";
+          $("batch-sub").textContent = n
+            ? "Keep going, or tap Done to crop & edit all " + n +
+              " page" + (n === 1 ? "" : "s") + "."
+            : "Photograph every page now — edges are found as you go, and you crop & edit them all after.";
+          $("batch-count-pill").textContent = n
+            ? n + " captured"
+            : "0 pages";
+          $("batch-empty").classList.toggle("hidden", n > 0);
+          var nextBtn = $("batch-next-btn");
+          nextBtn.textContent = n ? "Take next photo" : "Take first photo";
+          nextBtn.classList.toggle("btn-accent", !n);
+          nextBtn.classList.toggle("btn-surface", n > 0);
           var done = $("batch-done-btn");
           done.disabled = !n;
+          done.classList.toggle("btn-accent", n > 0);
+          done.classList.toggle("btn-surface", !n);
           done.textContent = n
-            ? "Done — edit " + n + " page" + (n === 1 ? "" : "s")
+            ? "Done — edit " + n + " page" + (n === 1 ? "" : "s") + " →"
             : "Done — edit pages";
           var box = $("batch-thumbs");
           box.innerHTML = "";
@@ -4089,6 +4670,10 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
               warn.className = "thumb-warn";
               warn.title = "Edges not auto-detected — check this crop after";
               cell.appendChild(warn);
+              var warnLabel = document.createElement("span");
+              warnLabel.className = "batch-warn-label";
+              warnLabel.textContent = "Check crop";
+              cell.appendChild(warnLabel);
             }
             var rm = document.createElement("button");
             rm.type = "button";
@@ -4741,24 +5326,34 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
             }
             box.appendChild(btn);
           });
+          var selBtn = box.querySelector('[aria-pressed="true"]');
           var add = document.createElement("div");
           add.className = "thumb-add";
           var camBtn = document.createElement("button");
           camBtn.type = "button";
           camBtn.className = "thumb-add-camera";
           camBtn.setAttribute("aria-label", "Take a photo of another page");
-          camBtn.dataset.action = "camera";
-          camBtn.innerHTML = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+          camBtn.innerHTML = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Add photo</span>';
           var plusBtn = document.createElement("button");
           plusBtn.type = "button";
           plusBtn.setAttribute("aria-label", "Add more pages — photos or a PDF");
           plusBtn.dataset.action = "gallery";
-          plusBtn.innerHTML = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-          add.appendChild(camBtn);
+          plusBtn.innerHTML = '<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add files</span>';
+          var camWrap = document.createElement("span");
+          camWrap.className = "camera-wrap";
+          var camInput = makeCameraInput();
+          camBtn.addEventListener("click", function () { camInput.click(); });
+          camWrap.appendChild(camBtn);
+          camWrap.appendChild(camInput);
+          add.appendChild(camWrap);
           add.appendChild(plusBtn);
           box.appendChild(add);
-          /* No scrollIntoView here: it would yank the whole editor
+          /* Keep the selected page visible inside the filmstrip only —
+             never scrollIntoView, which would yank the whole editor
              down to the thumbnail strip on every render. */
+          if (selBtn && box.scrollWidth > box.clientWidth) {
+            box.scrollLeft = Math.max(0, selBtn.offsetLeft - 12);
+          }
         }
 
         function renderEditor() {
@@ -4772,6 +5367,23 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
           $("tab-enhance").setAttribute("aria-pressed", mode === "enhance" ? "true" : "false");
           $("tab-edit").setAttribute("aria-pressed", mode === "edit" ? "true" : "false");
           $("editor-view").dataset.mode = mode;
+          var STEP_META = {
+            crop: ["Crop the page", "Check the outline sits on the paper edges, then continue."],
+            flatten: ["Flatten curved pages", "Auto straightens the bend — drag the grid only if it needs help."],
+            enhance: ["Enhance the scan", "Pick a filter and clean up glare & shadow （消除高光/陰暗）."],
+            edit: ["Edit documents", "Mark up, sign, hide, watermark, number or PIN-protect."]
+          };
+          var STEP_ORDER = ["crop", "flatten", "enhance", "edit"];
+          var stepIdx = STEP_ORDER.indexOf(mode);
+          $("step-title").textContent = STEP_META[mode][0];
+          $("step-desc").textContent = STEP_META[mode][1];
+          $("step-page-pill").textContent =
+            "Page " + (index + 1) + " of " + pages.length;
+          $("step-progress-bar").style.width = ((stepIdx + 1) / 4 * 100) + "%";
+          STEP_ORDER.forEach(function (m, i) {
+            $("tab-" + m).dataset.state =
+              i < stepIdx ? "done" : i === stepIdx ? "current" : "todo";
+          });
           $("crop-pane").classList.toggle("hidden", mode !== "crop");
           $("flatten-pane").classList.toggle("hidden", mode !== "flatten");
           $("enhance-pane").classList.toggle("hidden", mode !== "enhance");
@@ -4788,6 +5400,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
             $("crop-hint").textContent = page.found
               ? "Page edges found automatically. Drag any corner to fine-tune."
               : "Couldn't find the page edges in this photo — drag the corners onto the paper.";
+            $("crop-hint").classList.toggle("is-found", !!page.found);
+            $("crop-hint").classList.toggle("is-missed", !page.found);
             $("looks-good-btn").textContent = index < pages.length - 1
               ? "Next page →"
               : (pages.length > 1 ? "Flatten pages →" : "Flatten →");
@@ -4816,8 +5430,10 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
             $("contrast-val").textContent = page.contrast;
             $("apply-all-btn").classList.toggle("hidden", pages.length <= 1);
             var enhNext = $("enhance-next-btn");
-            enhNext.classList.toggle("hidden", pages.length <= 1);
-            enhNext.textContent = index < pages.length - 1 ? "Next page →" : "Edit pages →";
+            enhNext.classList.remove("hidden");
+            enhNext.textContent = index < pages.length - 1
+              ? "Next page →"
+              : (pages.length > 1 ? "Edit pages →" : "Edit →");
           }
 
           $("page-count").textContent = "Page " + (index + 1) + " of " + pages.length;
@@ -5183,7 +5799,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
         }
         function updateEditHint() {
           $("edit-hint").textContent = (activeTool && TOOL_HINTS[activeTool]) ||
-            "Edit documents — pick a tool below. Edits are baked into the page before export.";
+            "Pick a tool below — edits are baked into the page before export.";
           var overlay = $("edit-overlay");
           var dragTools = ["markup", "hide", "blur", "shapes"];
           var tapTools = ["text", "sign", "image"];
@@ -5415,7 +6031,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
             case "add-page":
               return panelHead("Add page", "Add another page to this document, or insert a blank page after page " + pageNo + ".") +
                 '<div class="panel-actions">' +
-                '<button type="button" class="tool-btn tool-btn-accent" id="tp-camera">Take a photo</button>' +
+                '<span class="camera-wrap"><button type="button" class="tool-btn tool-btn-accent" id="tp-camera">Take a photo</button>' +
+                '<input id="tp-camera-input" type="file" accept="image/*" capture="environment" class="camera-cover" tabindex="-1" aria-hidden="true" /></span>' +
                 '<button type="button" class="tool-btn" id="tp-photos">Choose photos or PDF</button>' +
                 '<button type="button" class="tool-btn" id="tp-blank">Blank page</button></div>';
             case "recognize":
@@ -5638,9 +6255,12 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
         }
         function wireToolPanel(tool) {
           if (tool === "add-page" || tool === "merge") {
-            onPanel("tp-camera", "click", function () {
-              returnToEdit = true; $("camera-input").click();
-            });
+            var tpCamera = $("tp-camera-input");
+            if (tpCamera) {
+              wireCameraInput(tpCamera);
+              tpCamera.addEventListener("click", function () { returnToEdit = true; });
+              onPanel("tp-camera", "click", function () { tpCamera.click(); });
+            }
             onPanel("tp-photos", "click", function () {
               returnToEdit = true; $("gallery-input").click();
             });
@@ -6647,8 +7267,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
           input.addEventListener("change", function () {
             if (input.files && input.files.length) {
               addFiles(input.files, {
-                batch: batchMode &&
-                  (input.id === "camera-input" || input.id === "gallery-input")
+                batch: batchMode && input.id === "gallery-input"
               });
             }
             input.value = "";
@@ -6660,14 +7279,24 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
           buildFlattenHandles();
           buildFilters();
           initEditTools();
-          onPick($("camera-input"));
           onPick($("gallery-input"));
           onPick($("pdf-input"));
 
-          $("take-photo-btn").addEventListener("click", function () { $("camera-input").click(); });
-          $("batch-photo-btn").addEventListener("click", startBatch);
-          $("batch-add-btn").addEventListener("click", startBatch);
-          $("batch-next-btn").addEventListener("click", function () { $("camera-input").click(); });
+          /* Photo buttons: the covering capture input opens the camera
+             on the tap itself. Scan-all / Scan-more also arm batch mode
+             on that same tap, before the camera opens. */
+          wireCameraInput($("take-photo-input"));
+          wireCameraInput($("batch-next-input"));
+          [$("batch-photo-input"), $("batch-add-input")].forEach(function (input) {
+            wireCameraInput(input);
+            input.addEventListener("click", startBatch);
+          });
+          [["take-photo-btn", "take-photo-input"],
+           ["batch-photo-btn", "batch-photo-input"],
+           ["batch-add-btn", "batch-add-input"],
+           ["batch-next-btn", "batch-next-input"]].forEach(function (pair) {
+            $(pair[0]).addEventListener("click", function () { $(pair[1]).click(); });
+          });
           $("batch-choose-btn").addEventListener("click", function () { $("gallery-input").click(); });
           $("batch-done-btn").addEventListener("click", finishBatch);
           $("batch-cancel-btn").addEventListener("click", cancelBatch);
@@ -6865,6 +7494,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
             $("crop-hint").textContent = detection.found
               ? "Page edges found automatically. Drag any corner to fine-tune."
               : "Couldn't find the page edges in this photo — drag the corners onto the paper.";
+            $("crop-hint").classList.toggle("is-found", !!detection.found);
+            $("crop-hint").classList.toggle("is-missed", !detection.found);
             renderThumbs();
             showNotice(detection.found
               ? "Page edges found."
@@ -6961,7 +7592,6 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flat
             var btn = e.target.closest ? e.target.closest("[data-action]") : null;
             if (!btn) return;
             if (btn.dataset.action === "select") selectPage(btn.dataset.id);
-            else if (btn.dataset.action === "camera") $("camera-input").click();
             else if (btn.dataset.action === "gallery") $("gallery-input").click();
           });
 
