@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Clickscan" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Clickscan — scan paper to PDF in your browser, or upload a PDF to edit: photograph a page, auto-crop the edges, straighten, enhance, mark up, sign, compress, and export a multi-page PDF." />
+    <meta name="description" content="Clickscan — scan paper to PDF in your browser, or upload a PDF to edit: photograph a page, auto-crop the edges, straighten, flatten curved pages, remove glare and shadow, enhance, mark up, sign, compress, and export a multi-page PDF." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314c38e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2'/%3E%3Cpath d='M7 12h10'/%3E%3C/svg%3E" />
     <title>Clickscan — Scan paper to PDF</title>
     <style>
@@ -936,12 +936,13 @@
         [aria-pressed="true"] { background: Highlight; color: HighlightText; }
         .bracket { border-color: Highlight; }
         .scanline { background: Highlight; }
-        .corner-dot { background: Highlight; border-color: ButtonText; }
+        .corner-dot, .flatten-dot { background: Highlight; border-color: ButtonText; }
       }
 
 
       /* ------------------------------------------------- edit documents */
-      .mode-tabs { grid-template-columns: repeat(3, 1fr); max-width: 30rem; }
+      .mode-tabs { grid-template-columns: repeat(4, 1fr); max-width: 34rem; }
+      .mode-tabs button { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.8125rem; }
       #edit-pane { width: 100%; max-width: 36rem; margin: 0 auto; }
       .edit-stage-wrap { text-align: center; width: 100%; }
       .edit-stage {
@@ -1060,9 +1061,109 @@
         background: var(--accent-dim); border-radius: 0.75rem;
         font-size: 0.875rem; font-weight: 600;
       }
-      .editor[data-mode="edit"] .stage { justify-content: flex-start; }
+      .editor[data-mode="edit"] .stage,
+      .editor[data-mode="flatten"] .stage { justify-content: flex-start; }
+
+      /* ------------------------------------------------------ flatten */
+      .flatten-layout {
+        display: flex; gap: 0.75rem; align-items: flex-start;
+        justify-content: center; width: 100%; max-width: 42rem;
+      }
+      .flatten-main { flex: 2.2 1 0; min-width: 0; margin: 0; }
+      .flatten-preview { flex: 1 1 0; min-width: 0; margin: 0; max-width: 15rem; }
+      .flatten-main figcaption, .flatten-preview figcaption {
+        font-size: 0.75rem; font-weight: 600; color: var(--dim);
+        text-align: center; margin: 0 0 0.375rem;
+      }
+      .flatten-stage {
+        width: min(100%, calc(var(--stage-h) * var(--ratio, 0.75)));
+        margin: 0 auto;
+      }
+      .flatten-preview img {
+        width: 100%; max-height: var(--stage-h); object-fit: contain;
+        display: block; border-radius: 0.375rem; background: var(--paper);
+        box-shadow: 0 18px 44px var(--shadow);
+        outline: 1px solid rgba(0,0,0,0.3);
+      }
+      .flatten-handle {
+        position: absolute; z-index: 10; width: 2.25rem; height: 2.25rem;
+        transform: translate(-50%, -50%);
+        display: flex; align-items: center; justify-content: center;
+        border-radius: 999px; touch-action: none; padding: 0;
+      }
+      .flatten-dot {
+        display: block; width: 0.8125rem; height: 0.8125rem; border-radius: 999px;
+        background: rgba(20, 195, 142, 0.92);
+        border: 2px solid #fff;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+        transition: width 0.1s ease, height 0.1s ease;
+      }
+      .flatten-handle.dragging .flatten-dot {
+        width: 1.125rem; height: 1.125rem; background: var(--accent);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .flatten-handle:hover .flatten-dot { width: 1rem; height: 1rem; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flatten-dot { transition: none; }
+      }
+      .flatten-presets {
+        margin-top: 0.75rem; display: flex; flex-wrap: wrap;
+        justify-content: center; gap: 0.5rem; width: 100%; max-width: 34rem;
+      }
+      .flatten-presets .tool-btn { padding-left: 0.75rem; padding-right: 0.75rem; }
+      .preset-btn {
+        border-radius: 999px; padding: 0.5rem 0.75rem;
+        font-size: 0.875rem; font-weight: 600;
+        background: var(--surface-2); color: var(--text); min-height: 2.5rem;
+      }
+      .preset-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+      .flatten-controls {
+        margin-top: 0.75rem; display: flex; flex-wrap: wrap;
+        align-items: center; justify-content: center; gap: 0.5rem 1rem;
+        width: 100%; max-width: 34rem;
+      }
+      .flatten-controls .strength {
+        display: flex; align-items: center; gap: 0.5rem; flex: 1 1 11rem;
+        min-width: 0; font-size: 0.875rem;
+      }
+      .flatten-controls .strength label { flex-shrink: 0; }
+      .flatten-controls .strength input[type="range"] { flex: 1; min-width: 0; margin: 0; }
+      .flatten-controls .val { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 2.75rem; }
+      .flatten-note { font-size: 0.8125rem; }
+
+      /* ------------------------------------------- glare & shadow */
+      .glare-box {
+        margin-top: 1rem; width: 100%; max-width: 28rem;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 1rem; padding: 0.75rem;
+      }
+      .glare-toggle {
+        width: 100%; display: flex; align-items: center;
+        justify-content: space-between; gap: 0.75rem; text-align: left;
+        border-radius: 0.75rem; padding: 0.625rem 0.75rem;
+        font-size: 0.9375rem; font-weight: 600; min-height: 2.75rem;
+        background: var(--surface-2); color: var(--text);
+      }
+      .glare-toggle[aria-pressed="true"] { background: var(--accent-dim); color: var(--text); }
+      .glare-state {
+        flex-shrink: 0; font-size: 0.8125rem; font-weight: 700;
+        color: var(--dim); font-variant-numeric: tabular-nums;
+      }
+      .glare-toggle[aria-pressed="true"] .glare-state { color: var(--accent); }
+      .glare-strength {
+        display: flex; align-items: center; gap: 0.5rem;
+        margin-top: 0.5rem; font-size: 0.875rem;
+      }
+      .glare-strength input[type="range"] { flex: 1; min-width: 0; margin: 0; }
+      .glare-strength .val { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 2.75rem; }
+      .glare-note {
+        font-size: 0.75rem; line-height: 1.5; color: var(--dim);
+        margin: 0.5rem 0 0;
+      }
       @media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
-        .editor[data-mode="edit"] .stage { overflow-y: auto; overscroll-behavior: contain; }
+        .editor[data-mode="edit"] .stage,
+        .editor[data-mode="flatten"] .stage { overflow-y: auto; overscroll-behavior: contain; }
         .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media print {
@@ -1074,7 +1175,8 @@
         .wrap { max-width: none; }
         .hero-actions, .sample-btn, .stage-actions, .editor-foot,
         .mode-tabs, .export-btn, .icon-btn, .filter-row, .sliders,
-        .corner-handle, .magnifier, .modal-backdrop, .toast, .busy-backdrop {
+        .corner-handle, .flatten-handle, .flatten-presets, .flatten-controls,
+        .glare-box, .magnifier, .modal-backdrop, .toast, .busy-backdrop {
           display: none !important;
         }
         .viewfinder, .steps li, .tips { background: #fff; border-color: #999; box-shadow: none; }
@@ -1107,8 +1209,8 @@
           </p>
           <h1>Scan paper to PDF</h1>
           <p class="lede">
-            Photograph a page and the edges are found, straightened and cleaned
-            up automatically — or upload a PDF you already have and edit it with
+            Photograph a page and the edges are found, straightened, flattened
+            if the page is curved, and cleaned up automatically — or upload a PDF you already have and edit it with
             the same tools. Then export a PDF with no white border — the scan fills the whole page.
           </p>
           <div class="hero-actions">
@@ -1165,13 +1267,13 @@
           </li>
           <li>
             <span class="num" aria-hidden="true">2</span>
-            <h3>Edges found for you</h3>
-            <p>The paper outline is detected and the page is straightened. Drag any corner to fine-tune.</p>
+            <h3>Edges found, page flattened</h3>
+            <p>The paper outline is detected and the page is straightened. For a curved book page, Flatten reads the bend from the text lines and straightens them — drag the grid to fine-tune.</p>
           </li>
           <li>
             <span class="num" aria-hidden="true">3</span>
             <h3>Clean up &amp; export</h3>
-            <p>Pick a filter — Auto, Colour, Grey or B&amp;W — then open Edit to mark up, sign, hide, watermark, number or PIN-protect it, and set the image quality and PDF compression before downloading or sharing. Every page exports edge to edge, with no white border.</p>
+            <p>Pick a filter — Auto, Colour, Grey or B&amp;W — turn on Remove glare &amp; shadow （消除高光/陰暗） to even out the lighting, then open Edit to mark up, sign, hide, watermark, number or PIN-protect it, and set the image quality and PDF compression before downloading or sharing. Every page exports edge to edge, with no white border.</p>
           </li>
         </ol>
         <div class="tips">
@@ -1181,6 +1283,7 @@
             <li>Keep the whole page inside the frame, with a little margin around it.</li>
             <li>Avoid glare and hard shadows across the text.</li>
             <li>White paper on a white desk is the hardest case — drag the corners if the outline misses.</li>
+            <li>For a book page, keep the spine edge in frame — Flatten straightens the curve into it, best with clear printed lines.</li>
           </ul>
         </div>
       </section>
@@ -1208,8 +1311,9 @@
 
       <div class="mode-tabs" role="group" aria-label="Editing step">
         <button type="button" id="tab-crop" aria-pressed="true">1 · Crop</button>
-        <button type="button" id="tab-enhance" aria-pressed="false">2 · Enhance</button>
-        <button type="button" id="tab-edit" aria-pressed="false">3 · Edit</button>
+        <button type="button" id="tab-flatten" aria-pressed="false">2 · Flatten</button>
+        <button type="button" id="tab-enhance" aria-pressed="false">3 · Enhance</button>
+        <button type="button" id="tab-edit" aria-pressed="false">4 · Edit</button>
       </div>
 
       <div class="stage">
@@ -1236,6 +1340,48 @@
           </div>
         </div>
 
+
+        <div id="flatten-pane" class="hidden" style="display:contents">
+          <div class="flatten-layout">
+            <figure class="flatten-main">
+              <figcaption>Drag the grid to follow the bend</figcaption>
+              <div id="flatten-stage" class="crop-stage flatten-stage">
+                <img id="flatten-img" alt="Cropped page — drag the grid points so the grid lines follow the bend of the page" draggable="false" />
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <g id="flatten-grid-lines" fill="none" stroke="rgba(20,195,142,0.8)" stroke-width="1.5" vector-effect="non-scaling-stroke"></g>
+                </svg>
+              </div>
+            </figure>
+            <figure class="flatten-preview">
+              <figcaption>Flattened preview</figcaption>
+              <img id="flatten-preview-img" alt="Flattened page preview" />
+            </figure>
+          </div>
+          <p id="flatten-hint" class="stage-hint" aria-live="polite"></p>
+          <div class="flatten-presets" role="group" aria-label="Flatten presets">
+            <button type="button" id="flatten-auto-btn" class="tool-btn tool-btn-accent">
+              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c2.7-2 5.3-2 8 0s5.3 2 8 0"/><path d="M4 12h16"/><path d="M4 17c2.7 2 5.3 2 8 0s5.3-2 8 0"/></svg>
+              Auto flatten
+            </button>
+            <button type="button" class="preset-btn" data-flatten-preset="spine-left" aria-pressed="false">Spine left</button>
+            <button type="button" class="preset-btn" data-flatten-preset="spine-right" aria-pressed="false">Spine right</button>
+            <button type="button" class="preset-btn" data-flatten-preset="sag" aria-pressed="false">Sagging middle</button>
+            <button type="button" id="flatten-reset-btn" class="preset-btn">Reset grid</button>
+          </div>
+          <div class="flatten-controls">
+            <button type="button" id="flatten-toggle" class="tool-btn" aria-pressed="true">Flatten on</button>
+            <div class="strength">
+              <label for="flatten-strength">Strength</label>
+              <input id="flatten-strength" type="range" min="0" max="150" step="5" value="100" />
+              <span class="val" id="flatten-strength-val">100%</span>
+            </div>
+          </div>
+          <p class="stage-hint flatten-note">Grid dewarp, not AI: Auto reads the bend from the text lines and works best with clear printed lines. The original photo is kept, so you can re-adjust or reset any time.</p>
+          <div class="stage-actions">
+            <button type="button" id="flatten-apply-all-btn" class="tool-btn hidden">Apply to all pages</button>
+            <button type="button" id="flatten-next-btn" class="tool-btn tool-btn-accent">Enhance →</button>
+          </div>
+        </div>
         <div id="enhance-pane" class="hidden" style="display:contents">
           <div class="preview-box">
             <img id="preview-img" alt="Scanned page preview" class="hidden" />
@@ -1251,6 +1397,18 @@
               <label for="contrast"><span>Contrast</span><span class="val" id="contrast-val">0</span></label>
               <input id="contrast" type="range" min="-50" max="50" step="1" value="0" />
             </div>
+          </div>
+          <div class="glare-box">
+            <button type="button" id="glare-toggle" class="glare-toggle" aria-pressed="false">
+              <span>Remove glare &amp; shadow <span lang="zh-Hant">消除高光/陰暗</span></span>
+              <span id="glare-state" class="glare-state">Off</span>
+            </button>
+            <div id="glare-strength-row" class="glare-strength hidden">
+              <label for="glare-strength">Strength</label>
+              <input id="glare-strength" type="range" min="10" max="100" step="5" value="85" />
+              <span class="val" id="glare-strength-val">85%</span>
+            </div>
+            <p class="glare-note">Evens out the lighting across the page — soft shadows lift and highlight spots calm down, while text stays dark. Blown-out glare with no text left underneath can't be recovered.</p>
           </div>
           <div class="stage-actions">
             <button type="button" id="rotate-enhance-btn" class="tool-btn">
@@ -2594,6 +2752,502 @@ function enhance(input, filter, brightness, contrast) {
   }
   return raw;
 }
+/* ------------------------------------------------------ flatten
+   Mesh dewarp for curved pages (book spine, curled sheet). The grid
+   points are source positions in the cropped page for a regular
+   output grid: drag them so the grid lines follow the bend of the
+   page, and warpFlatten resamples through the mesh (Catmull-Rom
+   between points, so lines straighten without kinks at cell edges)
+   to make those lines straight. This is a manual-grid dewarp, not
+   AI dewarp; estimateFlatten only reads the bend from text lines. */
+function flattenIdentity(cols, rows) {
+  const points = [];
+  for (let r = 0;r < rows; r++) {
+    for (let c = 0;c < cols; c++) {
+      points.push({ x: cols > 1 ? c / (cols - 1) : 0, y: rows > 1 ? r / (rows - 1) : 0 });
+    }
+  }
+  return points;
+}
+function flattenPreset(kind, cols, rows) {
+  return flattenIdentity(cols, rows).map((p) => {
+    const taper = 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * p.y), 0.7);
+    let dx = 0, dy = 0;
+    if (kind === "spine-left" || kind === "spine-right") {
+      const u = kind === "spine-left" ? p.x : 1 - p.x;
+      /* Expand the compressed strip near the spine (source x moves
+         toward the spine) and follow lines dipping into it. */
+      dx = -0.34 * Math.pow(1 - u, 2) * u;
+      dy = 0.038 * Math.pow(1 - u, 2) * taper;
+      if (kind === "spine-right") dx = -dx;
+    } else if (kind === "sag") {
+      dy = 0.032 * (1 - Math.pow(2 * p.x - 1, 2)) * taper;
+    }
+    return { x: clamp(p.x + dx, 0, 1), y: clamp(p.y + dy, 0, 1) };
+  });
+}
+function catmullWeights(t) {
+  const t2 = t * t, t3 = t2 * t;
+  return [
+    -0.5 * t + t2 - 0.5 * t3,
+    1 - 2.5 * t2 + 1.5 * t3,
+    0.5 * t + 2 * t2 - 1.5 * t3,
+    -0.5 * t2 + 0.5 * t3
+  ];
+}
+function warpFlatten(raw, points, cols, rows, strength) {
+  const s = clamp(strength == null ? 100 : strength, 0, 150) / 100;
+  if (!points || points.length !== cols * rows || cols < 2 || rows < 2 || s <= 0)
+    return raw;
+  const eff = points.map((p, i) => {
+    const u = (i % cols) / (cols - 1);
+    const v = Math.floor(i / cols) / (rows - 1);
+    return { x: u + (p.x - u) * s, y: v + (p.y - v) * s };
+  });
+  let maxDisp = 0;
+  eff.forEach((p, i) => {
+    const u = (i % cols) / (cols - 1);
+    const v = Math.floor(i / cols) / (rows - 1);
+    maxDisp = Math.max(maxDisp, Math.abs(p.x - u), Math.abs(p.y - v));
+  });
+  if (maxDisp < 0.0004)
+    return raw;
+  const W = raw.width, H = raw.height, data = raw.data;
+  const ptAt = (r, c) => {
+    if (c < 0) {
+      const a = eff[r * cols], b = eff[r * cols + 1];
+      return { x: 2 * a.x - b.x, y: 2 * a.y - b.y };
+    }
+    if (c >= cols) {
+      const a = eff[r * cols + cols - 1], b = eff[r * cols + cols - 2];
+      return { x: 2 * a.x - b.x, y: 2 * a.y - b.y };
+    }
+    return eff[r * cols + c];
+  };
+  /* Horizontal pass: each grid row becomes a smooth curve over x. */
+  const hx = new Float32Array(rows * W);
+  const hy = new Float32Array(rows * W);
+  for (let r = 0;r < rows; r++) {
+    for (let x = 0;x < W; x++) {
+      const gu = W > 1 ? x / (W - 1) * (cols - 1) : 0;
+      const c = Math.min(cols - 2, Math.floor(gu));
+      const wgt = catmullWeights(gu - c);
+      let sx = 0, sy = 0;
+      for (let k = 0;k < 4; k++) {
+        const p = ptAt(r, c - 1 + k);
+        sx += wgt[k] * p.x;
+        sy += wgt[k] * p.y;
+      }
+      hx[r * W + x] = sx;
+      hy[r * W + x] = sy;
+    }
+  }
+  const out = new Uint8ClampedArray(W * H * 4);
+  const sxRow = new Float32Array(W);
+  const syRow = new Float32Array(W);
+  for (let y = 0;y < H; y++) {
+    const gv = H > 1 ? y / (H - 1) * (rows - 1) : 0;
+    const r = Math.min(rows - 2, Math.floor(gv));
+    const wgt = catmullWeights(gv - r);
+    for (let x = 0;x < W; x++) {
+      let sxn = 0, syn = 0;
+      for (let k = 0;k < 4; k++) {
+        const rr = r - 1 + k;
+        if (rr < 0) {
+          sxn += wgt[k] * (2 * hx[x] - hx[W + x]);
+          syn += wgt[k] * (2 * hy[x] - hy[W + x]);
+        } else if (rr >= rows) {
+          sxn += wgt[k] * (2 * hx[(rows - 1) * W + x] - hx[(rows - 2) * W + x]);
+          syn += wgt[k] * (2 * hy[(rows - 1) * W + x] - hy[(rows - 2) * W + x]);
+        } else {
+          sxn += wgt[k] * hx[rr * W + x];
+          syn += wgt[k] * hy[rr * W + x];
+        }
+      }
+      sxRow[x] = sxn;
+      syRow[x] = syn;
+    }
+    for (let x = 0;x < W; x++) {
+      const sx = clamp(sxRow[x], 0, 1) * (W - 1);
+      const sy = clamp(syRow[x], 0, 1) * (H - 1);
+      const x0 = Math.floor(sx), y0 = Math.floor(sy);
+      const x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1);
+      const fx = sx - x0, fy = sy - y0;
+      const i00 = (y0 * W + x0) * 4, i10 = (y0 * W + x1) * 4;
+      const i01 = (y1 * W + x0) * 4, i11 = (y1 * W + x1) * 4;
+      const oi = (y * W + x) * 4;
+      for (let c = 0;c < 3; c++) {
+        const top = data[i00 + c] * (1 - fx) + data[i10 + c] * fx;
+        const bot = data[i01 + c] * (1 - fx) + data[i11 + c] * fx;
+        out[oi + c] = top * (1 - fy) + bot * fy;
+      }
+      out[oi + 3] = 255;
+    }
+  }
+  return { width: W, height: H, data: out };
+}
+/* Auto-estimate the bend from text lines: split the cropped page
+   into vertical strips, take each strip's ink row-profile, and
+   cross-correlate it against the aligned average profile. The best
+   shift per strip is how far that strip's lines bow up or down.
+   Done overall and in three horizontal bands so curl that changes
+   down the page is followed too. Returns status "ok" with a grid,
+   "flat" when lines are clear but straight, or "fail" when there
+   are no clear text lines to read — never a made-up grid. */
+function estimateFlatten(raw, cols, rows) {
+  const p = downscalePlanes(raw, 560);
+  const w = p.w, h = p.h;
+  if (w < 90 || h < 90)
+    return { status: "fail", reason: "page too small" };
+  const bg = boxBlur(boxBlur(p.gray, w, h, Math.max(6, Math.round(Math.min(w, h) / 26))), w, h, Math.max(6, Math.round(Math.min(w, h) / 26)));
+  const ink = new Float32Array(w * h);
+  let inkSum = 0;
+  for (let i = 0;i < w * h; i++) {
+    ink[i] = clamp(((bg[i] ?? 0) - (p.gray[i] ?? 0) - 10) / 70, 0, 1);
+    inkSum += ink[i];
+  }
+  const inkFrac = inkSum / (w * h);
+  if (inkFrac < 0.004 || inkFrac > 0.42)
+    return { status: "fail", reason: "no clear text lines" };
+  const strips = 10;
+  const x0 = Math.round(w * 0.04), x1 = Math.round(w * 0.96);
+  const stripW = (x1 - x0) / strips;
+  const blur1d = (arr, radius) => {
+    const out = new Float32Array(arr.length);
+    for (let y = 0;y < arr.length; y++) {
+      let sum = 0, n = 0;
+      for (let k = -radius;k <= radius; k++) {
+        const yy = y + k;
+        if (yy >= 0 && yy < arr.length) { sum += arr[yy]; n++; }
+      }
+      out[y] = sum / n;
+    }
+    return out;
+  };
+  const centred = (arr) => {
+    const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+    const out = new Float32Array(arr.length);
+    let norm = 0;
+    for (let y = 0;y < arr.length; y++) {
+      out[y] = arr[y] - mean;
+      norm += out[y] * out[y];
+    }
+    return { prof: out, norm: Math.sqrt(norm) };
+  };
+  const profileOf = (strip, yStart, yEnd) => {
+    const len = yEnd - yStart;
+    const prof = new Float32Array(len);
+    const sx0 = Math.round(x0 + strip * stripW);
+    const sx1 = Math.round(x0 + (strip + 1) * stripW);
+    const step = Math.max(1, Math.floor((sx1 - sx0) / 36));
+    let total = 0;
+    for (let y = 0;y < len; y++) {
+      let sum = 0;
+      for (let x = sx0;x < sx1; x += step)
+        sum += ink[(yStart + y) * w + x] ?? 0;
+      prof[y] = sum;
+      total += sum;
+    }
+    const sharp = centred(blur1d(prof, 2));
+    return { prof: sharp.prof, norm: sharp.norm, raw: prof, ink: total };
+  };
+  /* Text-line spacing from the whole-page profile. The fine shift
+     search is capped below one line so correlation cannot lock onto
+     the neighbouring line; a coarse pass on the heavily blurred
+     profile (text-block edges and paragraph gaps, no line rhythm)
+     first finds bends larger than a line spacing. */
+  const whole = (() => {
+    const yStart = Math.round(h * 0.03), yEnd = Math.round(h * 0.98);
+    const len = yEnd - yStart;
+    const prof = new Float32Array(len);
+    for (let y = 0;y < len; y++) {
+      let sum = 0;
+      for (let x = x0;x < x1; x += 2)
+        sum += ink[(yStart + y) * w + x] ?? 0;
+      prof[y] = sum;
+    }
+    const mean = prof.reduce((a, b) => a + b, 0) / len;
+    for (let y = 0;y < len; y++) prof[y] -= mean;
+    const lagScores = [];
+    const maxLag = Math.min(90, Math.floor(len / 5));
+    for (let lag = 9;lag <= maxLag; lag++) {
+      let dot = 0, na = 0, nb = 0;
+      for (let y = lag;y < len; y++) {
+        dot += prof[y] * prof[y - lag];
+        na += prof[y] * prof[y];
+        nb += prof[y - lag] * prof[y - lag];
+      }
+      lagScores.push(dot / Math.max(1e-9, Math.sqrt(na * nb)));
+    }
+    const bestScore = Math.max(...lagScores);
+    if (bestScore <= 0.18)
+      return Math.round(h / 26);
+    /* Smallest lag near the best score: multiples of the true line
+       spacing correlate just as well, and picking one would let the
+       fine search jump a whole line. */
+    for (let i = 0;i < lagScores.length; i++) {
+      if (lagScores[i] >= bestScore * 0.85)
+        return i + 9;
+    }
+    return Math.round(h / 26);
+  })();
+  const maxShift = clamp(Math.round(Math.min(h * 0.05, whole * 0.45)), 5, Math.round(h * 0.07));
+  const coarseMax = Math.round(h * 0.08);
+  const correlate = (prof, norm, ref, refNorm, lo, hi) => {
+    const len = prof.length;
+    if (norm < 1e-6 || refNorm < 1e-6)
+      return { shift: 0, score: 0 };
+    lo = Math.round(lo); hi = Math.round(hi);
+    const scores = [];
+    for (let s = lo;s <= hi; s++) {
+      let dot = 0, na = 0, nb = 0;
+      const yLo = Math.max(0, s), yHi = Math.min(len, len + s);
+      for (let y = yLo;y < yHi; y++) {
+        const a = prof[y], b = ref[y - s];
+        dot += a * b;
+        na += a * a;
+        nb += b * b;
+      }
+      scores.push(dot / Math.max(1e-9, Math.sqrt(na * nb)));
+    }
+    let best = 0;
+    for (let i = 1;i < scores.length; i++)
+      if (scores[i] > scores[best]) best = i;
+    let shift = lo + best;
+    if (best > 0 && best < scores.length - 1) {
+      const a = scores[best - 1], b = scores[best], c = scores[best + 1];
+      const denom = a - 2 * b + c;
+      if (Math.abs(denom) > 1e-9)
+        shift += clamp(0.5 * (a - c) / denom, -1, 1);
+    }
+    return { shift, score: scores[best] };
+  };
+  const estimateBand = (yFrac0, yFrac1, priorDy) => {
+    const yStart = Math.round(h * yFrac0), yEnd = Math.round(h * yFrac1);
+    const entries = [];
+    for (let i = 0;i < strips; i++)
+      entries.push(profileOf(i, yStart, yEnd));
+    const len = yEnd - yStart;
+    const coarseR = Math.max(6, Math.round(whole * 0.55));
+    const coarse = entries.map((e) => centred(blur1d(blur1d(e.raw, coarseR), coarseR)));
+    const buildRef = (list) => {
+      const ref = new Float32Array(len);
+      [4, 5].forEach((i) => {
+        const e = list[i];
+        for (let y = 0;y < len; y++)
+          ref[y] += (e.prof[y] ?? 0) / Math.max(1e-6, e.norm);
+      });
+      return ref;
+    };
+    let refSharp = buildRef(entries);
+    let refCoarse = buildRef(coarse);
+    let result = null;
+    for (let iter = 0;iter < 3; iter++) {
+      const rs = centred(refSharp);
+      const rc = centred(refCoarse);
+      result = entries.map((e, i) => {
+        const prior = priorDy ? priorDy[i] : 0;
+        /* Bands trust the overall bend as their centre and only
+           refine within half a line spacing; their own blurred
+           profile has no text-block edge to anchor a coarse pass. */
+        let centre = prior;
+        if (!priorDy) {
+          const coarseHit = correlate(coarse[i].prof, coarse[i].norm, rc.prof, rc.norm,
+            -coarseMax, coarseMax);
+          centre = coarseHit.score >= 0.2 ? coarseHit.shift : 0;
+        }
+        const fine = correlate(e.prof, e.norm, rs.prof, rs.norm,
+          centre - maxShift, centre + maxShift);
+        return { shift: fine.shift, score: fine.score };
+      });
+      const align = (list) => {
+        const aligned = new Float32Array(len);
+        list.forEach((e, i) => {
+          const shift = Math.round(result[i].shift);
+          const weight = Math.max(0, result[i].score);
+          for (let y = 0;y < len; y++) {
+            const yy = y + shift;
+            if (yy >= 0 && yy < len)
+              aligned[y] += weight * (e.prof[yy] ?? 0) / Math.max(1e-6, e.norm);
+          }
+        });
+        return aligned;
+      };
+      refSharp = align(entries);
+      refCoarse = align(coarse);
+    }
+    const weights = entries.map((e, i) => Math.max(0.02, result[i].score) * Math.min(1, e.ink / (len * 2)));
+    const sortedShifts = result.map((r) => r.shift).sort((a, b) => a - b);
+    const medianShift = sortedShifts[Math.floor(sortedShifts.length / 2)] ?? 0;
+    let wSum = 0, shiftSum = 0;
+    result.forEach((r, i) => {
+      if (Math.abs(r.shift - medianShift) > Math.max(12, whole * 0.9))
+        return;
+      wSum += weights[i];
+      shiftSum += r.shift * weights[i];
+    });
+    const meanShift = wSum > 0 ? shiftSum / wSum : medianShift;
+    let dy = result.map((r) => r.shift - meanShift);
+    /* A strip that disagrees sharply with both neighbours locked
+       onto the wrong text line; replace it by their average. */
+    dy = dy.map((v, i) => {
+      const pred = i === 0 ? dy[1]
+        : i === strips - 1 ? dy[strips - 2]
+        : (dy[i - 1] + dy[i + 1]) / 2;
+      return Math.abs(v - pred) > Math.max(6, whole * 0.35) ? pred : v;
+    });
+    dy = dy.map((v, i) => {
+      const a = dy[Math.max(0, i - 1)], b = dy[Math.min(strips - 1, i + 1)];
+      return 0.25 * a + 0.5 * v + 0.25 * b;
+    });
+    const scores = result.map((r) => r.score).sort((a, b) => a - b);
+    const medianScore = scores[Math.floor(scores.length / 2)] ?? 0;
+    const goodStrips = result.filter((r) => r.score >= 0.28).length;
+    return { dy, medianScore, goodStrips, ink: entries.reduce((a, e) => a + e.ink, 0) };
+  };
+  const overall = estimateBand(0.03, 0.98);
+  if (overall.medianScore < 0.3 || overall.goodStrips < 6)
+    return { status: "fail", reason: "text lines too faint or irregular", confidence: overall.medianScore };
+  const bendPx = Math.max(...overall.dy) - Math.min(...overall.dy);
+  if (bendPx > h * 0.16)
+    return { status: "fail", reason: "bend reading unreliable", confidence: overall.medianScore };
+  if (bendPx < Math.max(2.5, h * 0.005))
+    return { status: "flat", bend: bendPx / h, confidence: overall.medianScore };
+  const bands = [[0.03, 0.42], [0.31, 0.7], [0.59, 0.98]].map(([a, b]) => {
+    const est = estimateBand(a, b, overall.dy);
+    return est.medianScore >= 0.24 && est.goodStrips >= 5 ? est.dy : overall.dy;
+  });
+  const bandCentres = [0.225, 0.505, 0.785];
+  const dyAtU = (dy, u) => {
+    const pos = clamp((u * w - x0) / stripW - 0.5, 0, strips - 1);
+    const i = Math.min(strips - 2, Math.floor(pos));
+    const t = pos - i;
+    return dy[i] * (1 - t) + dy[i + 1] * t;
+  };
+  const dyAt = (u, v) => {
+    let bandDy;
+    if (v <= bandCentres[0]) bandDy = dyAtU(bands[0], u);
+    else if (v >= bandCentres[2]) bandDy = dyAtU(bands[2], u);
+    else {
+      const i = v < bandCentres[1] ? 0 : 1;
+      const t = (v - bandCentres[i]) / (bandCentres[i + 1] - bandCentres[i]);
+      bandDy = dyAtU(bands[i], u) * (1 - t) + dyAtU(bands[i + 1], u) * t;
+    }
+    return 0.45 * dyAtU(overall.dy, u) + 0.55 * bandDy;
+  };
+  const points = flattenIdentity(cols, rows).map((pt) => {
+    const taper = 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * pt.y), 0.7);
+    const dy = clamp(dyAt(pt.x, pt.y) * 0.92, -h * 0.07, h * 0.07);
+    return { x: pt.x, y: clamp(pt.y + dy / h * taper, 0, 1) };
+  });
+  return { status: "ok", points, bend: bendPx / h, confidence: overall.medianScore };
+}
+/* ------------------------------------------- glare & shadow removal
+   消除高光/陰暗: estimate the page's background illumination with a
+   morphological closing (which fills in text) plus a wide blur, then
+   divide it out per channel. Shadows brighten, glare spots dim back
+   toward paper white, and washed-out strokes inside a highlight get
+   extra darkening. Blown-out glare with no text detail left in the
+   pixels cannot be recovered — there is nothing to restore. */
+function morphPlane(src, w, h, radius, wantMax) {
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  const pick = wantMax ? Math.max : Math.min;
+  for (let y = 0;y < h; y++) {
+    for (let x = 0;x < w; x++) {
+      let v = src[y * w + x] ?? 0;
+      for (let k = -radius;k <= radius; k++) {
+        const xx = clamp(x + k, 0, w - 1);
+        v = pick(v, src[y * w + xx] ?? 0);
+      }
+      tmp[y * w + x] = v;
+    }
+  }
+  for (let y = 0;y < h; y++) {
+    for (let x = 0;x < w; x++) {
+      let v = tmp[y * w + x] ?? 0;
+      for (let k = -radius;k <= radius; k++) {
+        const yy = clamp(y + k, 0, h - 1);
+        v = pick(v, tmp[yy * w + x] ?? 0);
+      }
+      out[y * w + x] = v;
+    }
+  }
+  return out;
+}
+function planePercentile(plane, pct) {
+  const hist = new Float64Array(256);
+  for (let i = 0;i < plane.length; i++)
+    hist[clamp(Math.round(plane[i] ?? 0), 0, 255)]++;
+  const target = pct / 100 * plane.length;
+  let acc = 0;
+  for (let v = 0;v < 256; v++) {
+    acc += hist[v] ?? 0;
+    if (acc >= target)
+      return v;
+  }
+  return 255;
+}
+function evenIllumination(raw, strength) {
+  const s = clamp(strength == null ? 70 : strength, 0, 100) / 100;
+  if (s <= 0)
+    return raw;
+  const p = downscalePlanes(raw, 224);
+  const w = p.w, h = p.h;
+  const rClose = clamp(Math.round(Math.min(w, h) * 0.05), 4, 14);
+  const rBlur = clamp(Math.round(Math.min(w, h) * 0.07), 5, 22);
+  const bgPlanes = [p.r, p.g, p.b].map((plane) => {
+    const closed = morphPlane(morphPlane(plane, w, h, rClose, true), w, h, rClose, false);
+    return boxBlur(boxBlur(closed, w, h, rBlur), w, h, rBlur);
+  });
+  const targets = bgPlanes.map((bg) => clamp(planePercentile(bg, 92), 222, 248));
+  const W = raw.width, H = raw.height;
+  const out = new Uint8ClampedArray(raw.data);
+  const xIdx = new Int32Array(W);
+  const xFrac = new Float32Array(W);
+  for (let x = 0;x < W; x++) {
+    const gx = W > 1 ? x / (W - 1) * (w - 1) : 0;
+    xIdx[x] = Math.min(w - 2, Math.floor(gx));
+    xFrac[x] = gx - xIdx[x];
+  }
+  for (let y = 0;y < H; y++) {
+    const gy = H > 1 ? y / (H - 1) * (h - 1) : 0;
+    const y0 = Math.min(h - 2, Math.floor(gy));
+    const fy = gy - y0;
+    for (let x = 0;x < W; x++) {
+      const x0 = xIdx[x], fx = xFrac[x];
+      const bg = [0, 0, 0];
+      for (let c = 0;c < 3; c++) {
+        const plane = bgPlanes[c];
+        const top = plane[y0 * w + x0] * (1 - fx) + plane[y0 * w + x0 + 1] * fx;
+        const bot = plane[(y0 + 1) * w + x0] * (1 - fx) + plane[(y0 + 1) * w + x0 + 1] * fx;
+        bg[c] = top * (1 - fy) + bot * fy;
+      }
+      const i = (y * W + x) * 4;
+      const lumBg = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2];
+      const lumIn = 0.299 * raw.data[i] + 0.587 * raw.data[i + 1] + 0.114 * raw.data[i + 2];
+      /* Washed-out strokes in a highlight sit only a little below a
+         bright background, unlike normal dark text; darken those
+         extra so glare text reads again. */
+      let glareBoost = 1;
+      const dev = (lumBg - lumIn) / Math.max(1, lumBg);
+      if (lumBg > 225 && dev > 0.05 && dev < 0.55) {
+        glareBoost = 1 + s * 0.9 *
+          Math.min(1, (lumBg - 225) / 18) *
+          Math.pow(Math.sin(Math.PI * clamp((dev - 0.05) / 0.5, 0, 1)), 0.7);
+      }
+      for (let c = 0;c < 3; c++) {
+        const gain = clamp(targets[c] / Math.max(24, bg[c]), 0.7, 2.05);
+        let v = raw.data[i + c] * (1 + (gain - 1) * s);
+        if (glareBoost > 1)
+          v = 255 - (255 - v) * glareBoost;
+        out[i + c] = v;
+      }
+      out[i + 3] = 255;
+    }
+  }
+  return { width: W, height: H, data: out };
+}
 const PAGE_SIZES = {
   a4: { w: 595.28, h: 841.89 },
   letter: { w: 612, h: 792 }
@@ -2797,7 +3451,7 @@ function canvasToJpegBytes(canvas, quality = 0.85) {
   });
 }
 
-return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, makePdf, canvasToRaw, rawToCanvas, fileToCanvas, canvasToJpegBytes };
+return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, flattenIdentity, flattenPreset, warpFlatten, estimateFlatten, evenIllumination, makePdf, canvasToRaw, rawToCanvas, fileToCanvas, canvasToJpegBytes };
 })();
     </script>
     <script>
@@ -2813,6 +3467,47 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           { kind: "original", label: "Original" }
         ];
         var CORNER_NAMES = ["top-left", "top-right", "bottom-right", "bottom-left"];
+        var FLATTEN_COLS = 6;
+        var FLATTEN_ROWS = 5;
+
+        function freshFlatten() {
+          return {
+            cols: FLATTEN_COLS,
+            rows: FLATTEN_ROWS,
+            points: Scanner.flattenIdentity(FLATTEN_COLS, FLATTEN_ROWS),
+            strength: 100,
+            enabled: true,
+            autoTried: false,
+            preset: "none",
+            status: ""
+          };
+        }
+        function ensureFlatten(page) {
+          if (!page.flatten || !page.flatten.points ||
+              page.flatten.points.length !== page.flatten.cols * page.flatten.rows) {
+            page.flatten = freshFlatten();
+          }
+          return page.flatten;
+        }
+        function flattenIsIdentity(flat) {
+          return flat.points.every(function (pt, i) {
+            var u = (i % flat.cols) / (flat.cols - 1);
+            var v = Math.floor(i / flat.cols) / (flat.rows - 1);
+            return Math.abs(pt.x - u) < 0.0004 && Math.abs(pt.y - v) < 0.0004;
+          });
+        }
+        function cloneFlatten(flat) {
+          return {
+            cols: flat.cols,
+            rows: flat.rows,
+            points: flat.points.map(function (pt) { return { x: pt.x, y: pt.y }; }),
+            strength: flat.strength,
+            enabled: flat.enabled,
+            autoTried: true,
+            preset: flat.preset,
+            status: flat.status
+          };
+        }
 
         var pages = [];
         var selectedId = null;
@@ -2911,7 +3606,14 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         function processPage(page) {
           var warped = Scanner.warpPerspective(page.srcRaw, page.corners);
           var rotated = rotateRaw(warped, page.rotation);
-          var enhanced = Scanner.enhance(rotated, page.filter, page.brightness, page.contrast);
+          var flat = ensureFlatten(page);
+          var flattened = flat.enabled
+            ? Scanner.warpFlatten(rotated, flat.points, flat.cols, flat.rows, flat.strength)
+            : rotated;
+          var evened = page.deglareOn
+            ? Scanner.evenIllumination(flattened, page.deglareStrength)
+            : flattened;
+          var enhanced = Scanner.enhance(evened, page.filter, page.brightness, page.contrast);
           var canvas = Scanner.rawToCanvas(enhanced);
           drawPageEdits(canvas, page);
           page.processedCanvas = canvas;
@@ -2958,6 +3660,24 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           page.srcH = page.srcCanvas.height;
           page.srcUrl = page.srcCanvas.toDataURL("image/jpeg", 0.85);
           page.rotation = 0;
+          var flat = ensureFlatten(page);
+          var turned = new Array(flat.cols * flat.rows);
+          flat.points.forEach(function (pt, i) {
+            var r = Math.floor(i / flat.cols);
+            var c = i % flat.cols;
+            turned[c * flat.rows + (flat.rows - 1 - r)] = rot(pt);
+          });
+          page.flatten = {
+            cols: flat.rows,
+            rows: flat.cols,
+            points: turned,
+            strength: flat.strength,
+            enabled: flat.enabled,
+            autoTried: flat.autoTried,
+            preset: flat.preset,
+            status: flat.status
+          };
+          page.flatBase = null;
           rotateAnnotations(page);
           if (page.processedCanvas) {
             page.processedCanvas = rotateCanvas(page.processedCanvas);
@@ -3000,6 +3720,10 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
               brightness: 0,
               contrast: 0,
               rotation: 0,
+              flatten: freshFlatten(),
+              deglareOn: false,
+              deglareStrength: 85,
+              flatBase: null,
               processedUrl: null,
               processedCanvas: null,
               annotations: []
@@ -3041,7 +3765,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
            edges already detected and its straightened preview
            processing in the background. Done merges the tray into the
            document and opens Crop on the first new page; from there
-           Next page walks through every crop, then Enhance, then
+           Next page walks through every crop, then Flatten, Enhance, then
            Edit — or tap any thumbnail to jump straight to a page. */
         function startBatch() {
           batchMode = true;
@@ -3105,7 +3829,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           var missed = batch.filter(function (pg) { return !pg.found; }).length;
           if (!missed) {
             showNotice(batch.length + " page" + (batch.length === 1 ? "" : "s") +
-              " scanned — check each crop with Next page, then Enhance and Edit. " +
+              " scanned — check each crop with Next page, then Flatten, Enhance and Edit. " +
               "Tap a thumbnail below to jump to any page.");
           }
         }
@@ -3284,9 +4008,9 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             "",
             "The outline around this sheet should be",
             "found automatically. Drag any corner to",
-            "fine-tune it, then switch to Enhance and",
-            "try the filters — Auto, Colour, Grey and",
-            "B&W — before exporting a PDF.",
+            "fine-tune it. Flatten straightens curved",
+            "pages; Enhance removes glare and shadow",
+            "and tries filters — Auto, Colour, B&W.",
             "",
             "Things to try:",
             "  •  Rotate the page and back again",
@@ -3438,6 +4162,247 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             (-(point.y * rect.height * 2.4 - 48)) + "px";
         }
 
+
+        /* ---------------------------------------------------- flatten
+           Automatic-first mesh dewarp: entering Flatten reads the
+           bend from the text lines and applies the grid; dragging
+           points, presets, strength and reset fine-tune it. The
+           grid lives on the page, so Enhance, Edit and export all
+           see the flattened page and the original photo is kept. */
+        var flattenHandles = [];
+        var flattenDragging = null;
+
+        function ensureFlatBase(page) {
+          var key = page.corners.map(function (c) {
+            return c.x.toFixed(4) + "," + c.y.toFixed(4);
+          }).join("|") + "/" + page.rotation + "/" + page.filter +
+            "/" + page.brightness + "/" + page.contrast;
+          if (page.flatBase && page.flatBase.key === key) return page.flatBase;
+          pages.forEach(function (other) {
+            if (other !== page) other.flatBase = null;
+          });
+          var raw = rotateRaw(Scanner.warpPerspective(page.srcRaw, page.corners), page.rotation);
+          var shown = Scanner.enhance(raw, page.filter, page.brightness, page.contrast);
+          var canvas = Scanner.rawToCanvas(shown);
+          page.flatBase = {
+            key: key,
+            raw: raw,
+            url: canvas.toDataURL("image/jpeg", 0.85),
+            w: raw.width,
+            h: raw.height
+          };
+          return page.flatBase;
+        }
+        function effectiveFlattenPoints(flat) {
+          var s = flat.strength / 100;
+          return flat.points.map(function (pt, i) {
+            var u = (i % flat.cols) / (flat.cols - 1);
+            var v = Math.floor(i / flat.cols) / (flat.rows - 1);
+            return { x: u + (pt.x - u) * s, y: v + (pt.y - v) * s };
+          });
+        }
+        function bakeFlattenStrength(page) {
+          var flat = ensureFlatten(page);
+          if (flat.strength !== 100) {
+            flat.points = effectiveFlattenPoints(flat);
+            flat.strength = 100;
+          }
+        }
+        function clampFlattenPoint(flat, i, pt) {
+          var c = i % flat.cols;
+          var r = Math.floor(i / flat.cols);
+          var loX = c > 0 ? flat.points[i - 1].x + 0.015 : 0;
+          var hiX = c < flat.cols - 1 ? flat.points[i + 1].x - 0.015 : 1;
+          var loY = r > 0 ? flat.points[i - flat.cols].y + 0.015 : 0;
+          var hiY = r < flat.rows - 1 ? flat.points[i + flat.cols].y - 0.015 : 1;
+          return {
+            x: Math.min(Math.max(pt.x, Math.min(loX, hiX)), Math.max(loX, hiX)),
+            y: Math.min(Math.max(pt.y, Math.min(loY, hiY)), Math.max(loY, hiY))
+          };
+        }
+        function positionFlattenGrid(page) {
+          var flat = ensureFlatten(page);
+          var pts = effectiveFlattenPoints(flat);
+          var lines = "";
+          var r, c;
+          for (r = 0; r < flat.rows; r++) {
+            lines += '<polyline vector-effect="non-scaling-stroke" points="' + pts.slice(r * flat.cols, (r + 1) * flat.cols)
+              .map(function (pt) { return (pt.x * 100) + "," + (pt.y * 100); }).join(" ") + '" />';
+          }
+          for (c = 0; c < flat.cols; c++) {
+            var col = [];
+            for (r = 0; r < flat.rows; r++) col.push(pts[r * flat.cols + c]);
+            lines += '<polyline vector-effect="non-scaling-stroke" points="' + col
+              .map(function (pt) { return (pt.x * 100) + "," + (pt.y * 100); }).join(" ") + '" />';
+          }
+          $("flatten-grid-lines").innerHTML = lines;
+          flattenHandles.forEach(function (btn, i) {
+            if (i >= pts.length) {
+              btn.classList.add("hidden");
+              return;
+            }
+            btn.classList.remove("hidden");
+            btn.style.left = (pts[i].x * 100) + "%";
+            btn.style.top = (pts[i].y * 100) + "%";
+            btn.setAttribute("aria-label",
+              "Drag flatten grid point row " + (Math.floor(i / flat.cols) + 1) +
+              ", column " + ((i % flat.cols) + 1) + " (arrow keys nudge it)");
+          });
+        }
+        function syncFlattenControls(page) {
+          var flat = ensureFlatten(page);
+          var index = pages.indexOf(page);
+          $("flatten-hint").textContent = flat.status ||
+            "Auto flatten reads the bend from the text lines. Drag grid points so the lines follow the curve, and watch the preview straighten.";
+          var toggle = $("flatten-toggle");
+          toggle.setAttribute("aria-pressed", flat.enabled ? "true" : "false");
+          toggle.textContent = flat.enabled ? "Flatten on" : "Flatten off";
+          $("flatten-strength").value = flat.strength;
+          $("flatten-strength-val").textContent = flat.strength + "%";
+          Array.prototype.forEach.call(
+            document.querySelectorAll("[data-flatten-preset]"), function (btn) {
+              btn.setAttribute("aria-pressed",
+                btn.dataset.flattenPreset === flat.preset ? "true" : "false");
+            });
+          $("flatten-apply-all-btn").classList.toggle("hidden", pages.length <= 1);
+          $("flatten-next-btn").textContent = index < pages.length - 1
+            ? "Next page →"
+            : (pages.length > 1 ? "Enhance pages →" : "Enhance →");
+        }
+        function runAutoFlatten(page) {
+          var flat = ensureFlatten(page);
+          var base = ensureFlatBase(page);
+          var result = Scanner.estimateFlatten(base.raw, flat.cols, flat.rows);
+          flat.autoTried = true;
+          if (result.status === "ok") {
+            flat.points = result.points;
+            flat.strength = 100;
+            flat.enabled = true;
+            flat.preset = "auto";
+            flat.status = "Auto flatten applied — the bend was read from the text lines. Drag points to fine-tune, adjust Strength, or Reset grid.";
+          } else if (result.status === "flat") {
+            flat.preset = "none";
+            flat.status = "No bend detected — this page already looks flat, so nothing was changed. If it is curved, drag the grid or try a preset.";
+          } else {
+            flat.preset = "none";
+            flat.status = "Couldn't detect a bend automatically (" + result.reason + ") — nothing was changed. Drag the grid to follow the curve, or try a preset; Auto works best with clear printed text lines.";
+          }
+          scheduleProcess(page, 30);
+          if (view === "editor" && mode === "flatten" && selected() === page) {
+            renderEditor();
+          }
+        }
+        function renderFlatten(page) {
+          var flat = ensureFlatten(page);
+          var base = ensureFlatBase(page);
+          var stage = $("flatten-stage");
+          stage.style.setProperty("--ratio", String(base.w / base.h));
+          stage.style.setProperty("--ratio-inv", String(base.h / base.w));
+          var img = $("flatten-img");
+          if (img.getAttribute("src") !== base.url) img.src = base.url;
+          positionFlattenGrid(page);
+          syncFlattenControls(page);
+          if (!page.processedUrl) $("flatten-preview-img").src = base.url;
+          renderPreview();
+          if (!flat.autoTried && flat.preset === "none" &&
+              flattenIsIdentity(flat) && !page._autoQueued) {
+            page._autoQueued = true;
+            $("flatten-hint").textContent = "Detecting the bend from the text lines…";
+            setTimeout(function () {
+              page._autoQueued = false;
+              if (view === "editor" && mode === "flatten" &&
+                  selected() === page && !ensureFlatten(page).autoTried) {
+                runAutoFlatten(page);
+              }
+            }, 60);
+          }
+        }
+        function moveFlattenPoint(index, e) {
+          var page = selected();
+          if (!page) return;
+          var flat = ensureFlatten(page);
+          var rect = $("flatten-stage").getBoundingClientRect();
+          var point = clampFlattenPoint(flat, index, {
+            x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
+            y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
+          });
+          flat.points = flat.points.map(function (pt, j) {
+            return j === index ? point : pt;
+          });
+          positionFlattenGrid(page);
+          scheduleProcess(page, 80);
+        }
+        function buildFlattenHandles() {
+          var stage = $("flatten-stage");
+          for (var i = 0; i < FLATTEN_COLS * FLATTEN_ROWS; i++) {
+            (function (index) {
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "flatten-handle";
+              var dot = document.createElement("span");
+              dot.className = "flatten-dot";
+              btn.appendChild(dot);
+              btn.addEventListener("pointerdown", function (e) {
+                var page = selected();
+                if (!page) return;
+                e.preventDefault();
+                try { btn.setPointerCapture(e.pointerId); } catch (err) { /* drag still works */ }
+                bakeFlattenStrength(page);
+                var flat = ensureFlatten(page);
+                flat.enabled = true;
+                flat.autoTried = true;
+                flat.preset = "manual";
+                flat.status = "Manual grid — drag points so the grid lines follow the bend; the preview straightens live.";
+                flattenDragging = index;
+                btn.classList.add("dragging");
+                syncFlattenControls(page);
+                moveFlattenPoint(index, e);
+              });
+              btn.addEventListener("pointermove", function (e) {
+                if (flattenDragging === index) moveFlattenPoint(index, e);
+              });
+              var end = function () {
+                if (flattenDragging === index) {
+                  flattenDragging = null;
+                  btn.classList.remove("dragging");
+                  var page = selected();
+                  if (page) scheduleProcess(page, 30);
+                }
+              };
+              btn.addEventListener("pointerup", end);
+              btn.addEventListener("pointercancel", end);
+              btn.addEventListener("lostpointercapture", end);
+              btn.addEventListener("keydown", function (e) {
+                var step = e.shiftKey ? 0.02 : 0.005;
+                var dx = 0, dy = 0;
+                if (e.key === "ArrowLeft") dx = -step;
+                else if (e.key === "ArrowRight") dx = step;
+                else if (e.key === "ArrowUp") dy = -step;
+                else if (e.key === "ArrowDown") dy = step;
+                else return;
+                e.preventDefault();
+                var page = selected();
+                if (!page) return;
+                bakeFlattenStrength(page);
+                var flat = ensureFlatten(page);
+                flat.enabled = true;
+                flat.autoTried = true;
+                flat.preset = "manual";
+                var cur = flat.points[index];
+                var point = clampFlattenPoint(flat, index, { x: cur.x + dx, y: cur.y + dy });
+                flat.points = flat.points.map(function (pt, j) {
+                  return j === index ? point : pt;
+                });
+                positionFlattenGrid(page);
+                syncFlattenControls(page);
+                scheduleProcess(page, 80);
+              });
+              stage.appendChild(btn);
+              flattenHandles.push(btn);
+            })(i);
+          }
+        }
+
         function renderPreview() {
           var page = selected();
           if (!page) return;
@@ -3448,6 +4413,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             img.src = page.processedUrl;
             var editImg = $("edit-img");
             if (editImg.getAttribute("src") !== page.processedUrl) editImg.src = page.processedUrl;
+            var flatImg = $("flatten-preview-img");
+            if (flatImg.getAttribute("src") !== page.processedUrl) flatImg.src = page.processedUrl;
             editImg.alt = "Scanned page " + (index + 1) + " — edit tools act on this page";
             img.alt = "Scanned page " + (index + 1) + " preview";
             img.classList.remove("hidden");
@@ -3508,10 +4475,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           add.appendChild(camBtn);
           add.appendChild(plusBtn);
           box.appendChild(add);
-          var selBtn = box.querySelector('[aria-pressed="true"]');
-          if (selBtn && selBtn.scrollIntoView) {
-            try { selBtn.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* older browser */ }
-          }
+          /* No scrollIntoView here: it would yank the whole editor
+             down to the thumbnail strip on every render. */
         }
 
         function renderEditor() {
@@ -3521,10 +4486,12 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           var titleInput = $("scan-title");
           if (document.activeElement !== titleInput) titleInput.value = title;
           $("tab-crop").setAttribute("aria-pressed", mode === "crop" ? "true" : "false");
+          $("tab-flatten").setAttribute("aria-pressed", mode === "flatten" ? "true" : "false");
           $("tab-enhance").setAttribute("aria-pressed", mode === "enhance" ? "true" : "false");
           $("tab-edit").setAttribute("aria-pressed", mode === "edit" ? "true" : "false");
           $("editor-view").dataset.mode = mode;
           $("crop-pane").classList.toggle("hidden", mode !== "crop");
+          $("flatten-pane").classList.toggle("hidden", mode !== "flatten");
           $("enhance-pane").classList.toggle("hidden", mode !== "enhance");
           $("edit-pane").classList.toggle("hidden", mode !== "edit");
 
@@ -3541,7 +4508,9 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
               : "Couldn't find the page edges in this photo — drag the corners onto the paper.";
             $("looks-good-btn").textContent = index < pages.length - 1
               ? "Next page →"
-              : (pages.length > 1 ? "Enhance pages →" : "Looks good →");
+              : (pages.length > 1 ? "Flatten pages →" : "Flatten →");
+          } else if (mode === "flatten") {
+            renderFlatten(page);
           } else if (mode === "edit") {
             renderPreview();
             renderToolGrid();
@@ -3554,6 +4523,11 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             Array.prototype.forEach.call($("filter-row").children, function (btn) {
               btn.setAttribute("aria-pressed", btn.dataset.filter === page.filter ? "true" : "false");
             });
+            $("glare-toggle").setAttribute("aria-pressed", page.deglareOn ? "true" : "false");
+            $("glare-state").textContent = page.deglareOn ? "On" : "Off";
+            $("glare-strength-row").classList.toggle("hidden", !page.deglareOn);
+            $("glare-strength").value = page.deglareStrength;
+            $("glare-strength-val").textContent = page.deglareStrength + "%";
             $("brightness").value = page.brightness;
             $("brightness-val").textContent = page.brightness;
             $("contrast").value = page.contrast;
@@ -3577,6 +4551,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
         function setMode(next) {
           mode = next;
           renderEditor();
+          window.scrollTo(0, 0);
         }
         function selectPage(id) {
           selectedId = id;
@@ -5400,6 +6375,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
 
         function init() {
           buildHandles();
+          buildFlattenHandles();
           buildFilters();
           initEditTools();
           onPick($("camera-input"));
@@ -5471,6 +6447,7 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
           $("scan-title").addEventListener("input", function (e) { title = e.target.value; });
           $("export-open-btn").addEventListener("click", openExport);
           $("tab-crop").addEventListener("click", function () { setMode("crop"); });
+          $("tab-flatten").addEventListener("click", function () { setMode("flatten"); });
           $("tab-enhance").addEventListener("click", function () { setMode("enhance"); });
           var stepPage = function (dir) {
             var page = selected();
@@ -5487,7 +6464,106 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
             var idx = pages.indexOf(page);
             if (idx < pages.length - 1) { selectPage(pages[idx + 1].id); return; }
             if (pages.length > 1) selectedId = pages[0].id;
+            setMode("flatten");
+          });
+          $("flatten-next-btn").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            var idx = pages.indexOf(page);
+            if (idx < pages.length - 1) { selectPage(pages[idx + 1].id); return; }
+            if (pages.length > 1) selectedId = pages[0].id;
             setMode("enhance");
+          });
+          $("flatten-auto-btn").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            $("flatten-hint").textContent = "Detecting the bend from the text lines…";
+            paint().then(function () { runAutoFlatten(page); });
+          });
+          Array.prototype.forEach.call(
+            document.querySelectorAll("[data-flatten-preset]"), function (btn) {
+              btn.addEventListener("click", function () {
+                var page = selected();
+                if (!page) return;
+                var flat = ensureFlatten(page);
+                var kind = btn.dataset.flattenPreset;
+                flat.points = Scanner.flattenPreset(kind, flat.cols, flat.rows);
+                flat.strength = 100;
+                flat.enabled = true;
+                flat.autoTried = true;
+                flat.preset = kind;
+                flat.status = (kind === "spine-left" ? "Spine-left" :
+                  kind === "spine-right" ? "Spine-right" : "Sagging-middle") +
+                  " preset applied — drag points to fine-tune it to this page.";
+                scheduleProcess(page, 30);
+                renderEditor();
+              });
+            });
+          $("flatten-reset-btn").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            var flat = ensureFlatten(page);
+            flat.points = Scanner.flattenIdentity(flat.cols, flat.rows);
+            flat.strength = 100;
+            flat.enabled = true;
+            flat.autoTried = true;
+            flat.preset = "none";
+            flat.status = "Grid reset — this page is not flattened. Tap Auto flatten to detect the bend again, or drag the grid.";
+            scheduleProcess(page, 30);
+            renderEditor();
+          });
+          $("flatten-toggle").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            var flat = ensureFlatten(page);
+            flat.enabled = !flat.enabled;
+            flat.status = flat.enabled
+              ? (flattenIsIdentity(flat)
+                ? "Flatten on — tap Auto flatten, pick a preset, or drag the grid."
+                : "Flatten on — the grid is applied to this page.")
+              : "Flatten off — the preview shows the page as cropped, grid kept for when you turn it back on.";
+            scheduleProcess(page, 30);
+            renderEditor();
+          });
+          $("flatten-strength").addEventListener("input", function (e) {
+            var page = selected();
+            if (!page) return;
+            var flat = ensureFlatten(page);
+            flat.strength = Number(e.target.value);
+            flat.enabled = true;
+            $("flatten-strength-val").textContent = flat.strength + "%";
+            var toggle = $("flatten-toggle");
+            toggle.setAttribute("aria-pressed", "true");
+            toggle.textContent = "Flatten on";
+            positionFlattenGrid(page);
+            scheduleProcess(page, 80);
+          });
+          $("flatten-apply-all-btn").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            var flat = ensureFlatten(page);
+            pages.forEach(function (other) {
+              if (other.id !== page.id) {
+                other.flatten = cloneFlatten(flat);
+                scheduleProcess(other, 60);
+              }
+            });
+            showNotice("Flatten grid applied to all pages.");
+          });
+          $("glare-toggle").addEventListener("click", function () {
+            var page = selected();
+            if (!page) return;
+            updatePage(page, { deglareOn: !page.deglareOn });
+            renderEditor();
+            showNotice(page.deglareOn
+              ? "Remove glare & shadow on for this page."
+              : "Remove glare & shadow off for this page.");
+          });
+          $("glare-strength").addEventListener("input", function (e) {
+            var page = selected();
+            if (!page) return;
+            $("glare-strength-val").textContent = e.target.value + "%";
+            updatePage(page, { deglareStrength: Number(e.target.value) });
           });
           $("enhance-next-btn").addEventListener("click", function () {
             var page = selected();
@@ -5551,11 +6627,13 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
                 updatePage(p, {
                   filter: page.filter,
                   brightness: page.brightness,
-                  contrast: page.contrast
+                  contrast: page.contrast,
+                  deglareOn: page.deglareOn,
+                  deglareStrength: page.deglareStrength
                 });
               }
             });
-            showNotice("Filter applied to all pages.");
+            showNotice("Filter and glare/shadow settings applied to all pages.");
           });
 
           var move = function (dir) {
@@ -5618,7 +6696,8 @@ return { FULL_FRAME, orderCorners, detectCorners, warpPerspective, enhance, make
               var tag = t && t.tagName;
               if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
                   (t && t.isContentEditable) ||
-                  (t && t.classList && t.classList.contains("corner-handle"))) return;
+                  (t && t.classList && (t.classList.contains("corner-handle") ||
+                    t.classList.contains("flatten-handle")))) return;
               e.preventDefault();
               stepPage(e.key === "ArrowRight" ? 1 : -1);
               return;
